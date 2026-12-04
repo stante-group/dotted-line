@@ -3,6 +3,11 @@
 What changed in each version, in plain words. The newest is at the top. Chrome updates
 Dotted Line by itself a few hours after a version is published.
 
+## Not released yet
+
+- **A shorter footer.** The panel and Settings now just say Dotted Line is free, open
+  source and made by the Deal Dates team.
+
 ## 0.3.5 — 2026-11-24
 
 - **Signed PDFs work with Auto place.** A PDF that had been signed or saved again, such as
