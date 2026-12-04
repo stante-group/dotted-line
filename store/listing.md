@@ -53,7 +53,7 @@ Free and open source (MIT): https://github.com/stante-group/dotted-line
 
 What's new in 0.3.5: Auto place works on PDFs that were signed or saved again, such as a signed contract. Before, it could stop with "page count differs". Every version's changes: https://github.com/stante-group/dotted-line/blob/main/CHANGELOG.md
 
-Made by the Deal Dates team.
+Made by the Deal Dates team (dealdates.app).
 Dotted Line is an independent tool. It is not made, endorsed or supported by Lone Wolf Technologies, CREA or Real Broker. WEBForms, reZEN and Real Signature are their owners' trademarks.
 
 **Icon:** icons/icon-128.png

@@ -120,7 +120,7 @@ a real form, deal, name or address — including in screenshots.
 
 ## Credits
 
-Made by the Deal Dates team.
+Made by the [Deal Dates](https://dealdates.app) team.
 
 Not affiliated with or endorsed by Lone Wolf Technologies, CREA or The Real Brokerage Inc. WEBForms®, Real Signature, reZEN and TransactionDesk are trademarks of their owners, named only to describe what this works with.
 
