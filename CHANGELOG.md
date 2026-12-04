@@ -5,6 +5,8 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **A shorter footer.** The panel and Settings now just say Dotted Line is free, open
+  source and made by the Deal Dates team.
 - **A short "What's new" note after an update.** The first time you open Dotted Line
   after Chrome updates it, a line at the top says what changed, with a link to the full
   list. Dismiss it, or make a draft, and it's gone. Updates with only fixes don't show one.
