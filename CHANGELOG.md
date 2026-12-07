@@ -5,6 +5,12 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **"You sign as".** When both buyers and sellers sign and nothing says which agent you
+  are, the panel now asks whether you sign as the buyer's or seller's agent, instead of
+  quietly leaving you off. On a Customer Acknowledgement that left the form with no blocks.
+- **"Put these forms away".** Forms sent from WEBForms wait on their Real Signature tab for
+  an hour. If you're not making that draft, you can now put them away, and the home page's
+  list of uploads comes back.
 - **A shorter footer.** The panel and Settings now just say Dotted Line is free, open
   source and made by the Deal Dates team.
 - **A short "What's new" note after an update.** The first time you open Dotted Line

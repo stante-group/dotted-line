@@ -465,6 +465,10 @@ async function showRealsig(tab, job) {
   const remembered = (await chrome.storage.local.get("templateFor")).templateFor || {};
   const { agentMode = "one" } = await chrome.storage.local.get("agentMode");
   rsState = { tab, job, c, remembered, agentMode };
+  // Forms from WEBForms wait on this tab for an hour; without a way to put them away they
+  // covered the home page's uploads list every time (Dan's test H1, 2026-12-07).
+  $("rs-away-wrap").hidden = uploaded(job);
+  $("rs-agent-side").value = "";
   $("rs-title-label").textContent = nameLabel(job.forms.length);
   $("rs-screen-title").textContent = `Set up the ${thing(job.forms.length)}`;
   $("rs-agent-pick").replaceChildren(); // a fresh hand-off starts from the remembered mode
@@ -859,8 +863,16 @@ function updateAgent() {
   // Placed blocks: the agent signs a form whose labels include an agent line (placed, read
   // in the background); with no such line there's nowhere to put their blocks.
   const noAgentLine = (i) => picked[i] === "auto" && job.forms[i].placed && !job.forms[i].placed.agent;
+  // Both sides sign and nothing says which agent this is (no deal side, no side in
+  // WEBForms): ask, with "You sign as", instead of leaving the agent off a form whose
+  // only lines may be theirs (Dan's test D1, 2026-12-07: nothing placed at all).
+  const known = [deal?.side, job.agentSide].find((s) => s === "BUYER" || s === "SELLER") || null;
+  const askSide = !known && counts.BUYER > 0 && counts.SELLER > 0
+    && picked.some((tid, i) => (tid === "none" || tid === "auto") && !noAgentLine(i));
+  const chosenSide = askSide ? $("rs-agent-side").value || null : null;
+  rsState.agentSide = chosenSide;
   const roles = picked.map((tid, i) => (!tid || noAgentLine(i) ? null : tid === "none" || tid === "auto"
-    ? agentRoleFor({ layout: null, counts, dealSide: deal?.side || job.agentSide })
+    ? agentRoleFor({ layout: null, counts, dealSide: known || chosenSide || deal?.side || job.agentSide })
     : c.templates.find((t) => t.id === tid)?.agentRole ?? null));
   // Why a form gets no agent, in words about the TEMPLATE — the form itself may well have
   // agent lines printed on it; what's missing is a template block or a role to put them in.
@@ -871,7 +883,7 @@ function updateAgent() {
     if (tid !== "none" && tid !== "auto") return { form: f.name, why: "its template has no agent blocks" };
     if (noAgentLine(i)) return { form: f.name, why: "the form has no agent line to place blocks on" };
     if (!counts.BUYER && !counts.SELLER) return { form: f.name, why: "no template and no buyers or sellers, so it can't tell whether the agent signs as buyer's or seller's agent" };
-    return { form: f.name, why: "no template, and both buyers and sellers sign, so it can't tell whether the agent signs as buyer's or seller's agent" };
+    return { form: f.name, why: "both buyers and sellers sign, so choose whether you sign as buyer's or seller's agent" };
   }).filter(Boolean);
   // Ticked for the agent when a picked template already has agent blocks — the template
   // says the agent signs — or a form placed from its labels has an agent line. Otherwise
@@ -884,6 +896,7 @@ function updateAgent() {
   const role = forms[0];
   const people = role ? agentPeople({ deal, role, me: c.me, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail }) : [];
   const on = $("rs-agent").checked;
+  $("rs-agent-side-wrap").hidden = !(on && askSide);
 
   // Two or more agents on the deal (a team): one signs, or all of them. The panel remembers
   // which the agent last chose — a team's practice (or its jurisdiction's) doesn't change
@@ -907,7 +920,9 @@ function updateAgent() {
   let text = "", more = "";
   const skippedText = skipped.map((s) => `${s.form}: ${s.why}.`).join(" ");
   if (!forms.length) {
-    if (on) {
+    if (on && askSide && !chosenSide) {
+      text = "Choose whether you sign as buyer's or seller's agent.";
+    } else if (on) {
       text = skipped.length === 1 && ["none", "auto"].includes(picked[0]) && job.forms.length === 1
         ? "Can't tell which agent role to use without a template — add the agent in Real Signature."
         : "Not added to any form here — add the agent in Real Signature.";
@@ -940,6 +955,9 @@ function agentChoice() {
   return v || "best"; // "best" isn't an email, so chooseAgents falls back to the best match
 }
 $("rs-agent").addEventListener("change", () => { if (rsState) { rsState.agentTouched = true; updateAgent(); } });
+$("rs-agent-side").addEventListener("change", () => { if (rsState) updateAgent(); });
+/** "You sign as", when the panel asked (updateAgent), for rs:create and Set up. */
+const agentSideChoice = () => ($("rs-agent").checked && rsState?.agentSide) || null;
 $("rs-agent-pick").addEventListener("change", () => {
   if (!rsState) return;
   rsState.agentMode = $("rs-agent-pick").value === "all" ? "all" : "one";
@@ -962,10 +980,23 @@ $("rs-title").addEventListener("input", () => {
 });
 $("rs-subject").addEventListener("input", () => { if (rsState) { rsState.subjectEdited = true; updateSubject(); } });
 
+$("rs-away").addEventListener("click", async () => {
+  const { tab, job } = rsState || {};
+  if (!job?.id) return;
+  await chrome.runtime.sendMessage({ type: "job:discard", id: job.id, tabId: tab.id }).catch(() => {});
+  rsState = null;
+  $("rs-away-wrap").hidden = true;
+  say("Put away. Send them again from WEBForms whenever you're ready.", "ok");
+  await refresh();
+});
+
 $("rs-go").addEventListener("click", async () => {
   const { tab, job, c } = rsState;
   const dealId = $("rs-deal").value;
   if (!dealId) { say("Choose a deal, or No deal (standalone).", "warn"); return; }
+  if (!$("rs-agent-side-wrap").hidden && !$("rs-agent-side").value) {
+    say("Choose whether you sign as buyer's or seller's agent, or untick Add the agent.", "warn"); return;
+  }
   const templateIds = job.forms.map((_, i) => $(`tpl-${i}`).value);
   if (templateIds.some((t) => !t)) { say("Choose a template (or No template) for every form.", "warn"); return; }
   const counts = { BUYER: Number($("rs-buyers").value) || 0, SELLER: Number($("rs-sellers").value) || 0 };
@@ -980,7 +1011,7 @@ $("rs-go").addEventListener("click", async () => {
       type: "rs:create", jobId: job.id, title: $("rs-title").value.trim() || job.title,
       dealId: dealId === "none" ? null : dealId,
       templateIds: templateIds.map((t) => (t === "none" ? null : t)), counts,
-      agentChoice: agentChoice(),
+      agentChoice: agentChoice(), agentSide: agentSideChoice(),
       oneSigner: oneSignerChoice(),
       // What the field shows is what's sent; hidden = leave Real Signature's own.
       emailSubject: $("rs-subject-wrap").hidden ? null : cleanSubject($("rs-subject").value) || null,
@@ -1048,7 +1079,7 @@ async function finishDraft(templateId, counts) {
     const r = await send(tab.id, {
       type: "rs:setup-draft", id: job.draftId, title: $("rs-title").value.trim() || job.title,
       dealId: dealId === "none" ? null : dealId,
-      templateId: templateId === "none" ? null : templateId, counts, agentChoice: agentChoice(),
+      templateId: templateId === "none" ? null : templateId, counts, agentChoice: agentChoice(), agentSide: agentSideChoice(),
       emailSubject: $("rs-subject-wrap").hidden ? null : cleanSubject($("rs-subject").value) || null,
     });
     if (r?.error) throw new Error(r.error);
@@ -1091,7 +1122,7 @@ async function finishPacket(templateIds, counts) {
     const r = await send(tab.id, {
       type: "rs:setup-packet", id: job.packetId, dealId: dealId === "none" ? null : dealId,
       docs: job.forms.map((f, i) => ({ id: f.docId, templateId: templateIds[i] === "none" ? null : templateIds[i] })),
-      counts, agentChoice: agentChoice(),
+      counts, agentChoice: agentChoice(), agentSide: agentSideChoice(),
       emailSubject: $("rs-subject-wrap").hidden ? null : cleanSubject($("rs-subject").value) || null,
     });
     if (r?.error) throw new Error(r.error);

@@ -726,6 +726,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return { ok: true };
     }
     if (msg.type === "job:auto") return autoCreate(msg.id);
+    // The panel's "Put these forms away": the hand-off goes, and with it the waiting dot.
+    if (msg.type === "job:discard") {
+      if (typeof msg.id === "string") await tx("readwrite", (s) => s.delete(msg.id));
+      if (Number.isInteger(msg.tabId)) await clearMadeBadge(msg.tabId);
+      return { ok: true };
+    }
     // The panel on a one-click draft: what was chosen, if the tab is still on that draft.
     // Asking for it is seeing it, so the badge goes.
     if (msg.type === "made:forTab") {

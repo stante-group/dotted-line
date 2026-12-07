@@ -236,3 +236,14 @@ test("deal picker: close matches first, then a sorted group per type, nothing tw
   assert.deepEqual(far.top, []);
   assert.deepEqual(far.groups.map((g) => g.label), ["Deals"]);
 });
+
+// Dan's test D1 (2026-12-07): the Customer Acknowledgement with No deal, no side in WEBForms
+// and the panel's 2 + 2 — the agent's line is the only one placed, and with no way to tell
+// which agent role, the agent was left off and nothing was placed. One click now stops.
+test("one click stops to ask which agent you are when both sides sign and nothing says", () => {
+  const form = { name: "Customer Acknowledgement", pageCount: 1, placed: { blocks: 4, agent: true, slots: { BUYER: 0, SELLER: 0, CLIENT: 0 } } };
+  const c = { me: { id: "me", type: "AGENT" }, deals: [], templates: [] };
+  const ask = (agentSide) => planDraft({ job: { address: "", buyerNames: [], forms: [form], agentSide }, c, remembered: {} });
+  assert.ok(ask(null).needs.some((n) => /which agent you are/.test(n)), "no side: asks");
+  assert.ok(!ask("BUYER").needs.some((n) => /which agent you are/.test(n)), "WEBForms says buyer's agent: no question");
+});

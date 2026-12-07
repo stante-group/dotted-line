@@ -233,7 +233,7 @@ const fileName = (name) => `${String(name).replace(/\.pdf$/i, "").replace(/[\\/:
 // of the one agent who signs (see chooseAgents).
 // oneSigner: the panel's "One signer per copy" (copies.js oneSignerPlan) when ticked and not
 // refused — {side, copies: [{form, slot, line}]} — else null: every copy gets every signer.
-async function create({ jobId, title, dealId, templateIds, counts, agentChoice = null, emailSubject = null, oneSigner = null }) {
+async function create({ jobId, title, dealId, templateIds, counts, agentChoice = null, agentSide = null, emailSubject = null, oneSigner = null }) {
   const c = await context();
   const { rs, lib } = c;
   const job = await chrome.runtime.sendMessage({ type: "job:get", id: jobId });
@@ -271,7 +271,8 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
       const draft = await timed("readBack", rs.getTemplate(up.id));
       const body = await formBody(c, {
         draft, bytes: lib.fromBase64(form.pdfBase64), templateId: templateIds[i], counts, agentChoice, deal,
-        agentSide: job.agentSide, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail,
+        // The side the agent picked in the panel ("You sign as") when nothing else says it.
+        agentSide: agentSide || job.agentSide, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail,
         name: job.forms.length > 1 ? String(form.name).replace(/\.pdf$/i, "") : title,
         pageCount: form.pageCount, signees, sender, emailSubject, notes,
         // (named by the form even in a packet of one, so the note says which form)
@@ -440,7 +441,7 @@ async function recentPackets() {
 /** One uploaded document saved whole: deal, signers, agent, blocks, subject. title: its
  *  name, or null to keep the one it has (a packet's documents keep theirs). → the body's
  *  unfilled roles. */
-async function setUpDocument(c, deal, { id, title = null, templateId, counts, agentChoice = null, emailSubject = null, notes = null }) {
+async function setUpDocument(c, deal, { id, title = null, templateId, counts, agentChoice = null, agentSide = null, emailSubject = null, notes = null }) {
   const { rs, lib } = c;
   const draft = await rs.getTemplate(id);
   if (lib.draftSigners(draft) || blockCount(draft)) {
@@ -449,7 +450,7 @@ async function setUpDocument(c, deal, { id, title = null, templateId, counts, ag
   const bytes = await rs.draftPdf(id);
   if (!lib.isPdf(bytes)) throw new Error("the draft's file isn't a PDF");
   const body = await formBody(c, {
-    draft, bytes, templateId, counts, agentChoice, deal, name: title || draft.name,
+    draft, bytes, templateId, counts, agentChoice, agentSide, deal, name: title || draft.name,
     pageCount: draft.pagesCount ?? lib.countPages(bytes) ?? null,
     signees: lib.signeesFromDeal(deal || { participants: [] }, counts), sender: lib.senderFor(c.me, deal), emailSubject, notes,
   });
@@ -470,13 +471,13 @@ async function dealFor(c, dealId) {
  *  them); the packet itself, and its name, are left as they are. A role nobody fills is
  *  added in the packet's own Add Signees. Stops at the first document that fails and says
  *  which ones are done: those keep what was saved, as Real's own Next would. */
-async function setupPacket({ id, dealId, docs, counts, agentChoice = null, emailSubject = null }) {
+async function setupPacket({ id, dealId, docs, counts, agentChoice = null, agentSide = null, emailSubject = null }) {
   const c = await context();
   const deal = await dealFor(c, dealId);
   const unfilled = new Set(), notes = [];
   for (const [i, d] of docs.entries()) {
     try {
-      for (const r of await setUpDocument(c, deal, { id: d.id, templateId: d.templateId, counts, agentChoice, emailSubject, notes })) unfilled.add(r);
+      for (const r of await setUpDocument(c, deal, { id: d.id, templateId: d.templateId, counts, agentChoice, agentSide, emailSubject, notes })) unfilled.add(r);
     } catch (e) {
       throw new Error(i ? `${i} of ${docs.length} documents are set up; the next one failed: ${e.message}` : e.message);
     }
@@ -484,11 +485,11 @@ async function setupPacket({ id, dealId, docs, counts, agentChoice = null, email
   return { url: `/one-time-documents/packet/${id}`, drafts: docs.length, packet: true, unfilled: [...unfilled], notes };
 }
 
-async function setupDraft({ id, title, dealId, templateId, counts, agentChoice = null, emailSubject = null }) {
+async function setupDraft({ id, title, dealId, templateId, counts, agentChoice = null, agentSide = null, emailSubject = null }) {
   const c = await context();
   const deal = await dealFor(c, dealId);
   const notes = [];
-  const unfilled = await setUpDocument(c, deal, { id, title, templateId, counts, agentChoice, emailSubject, notes });
+  const unfilled = await setUpDocument(c, deal, { id, title, templateId, counts, agentChoice, agentSide, emailSubject, notes });
   const { rs } = c;
   // A role nobody fills: a packet of one, as rs:create does — a single document's Edit
   // details would delete that role's blocks (see create()).
