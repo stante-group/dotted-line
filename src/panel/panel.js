@@ -1104,6 +1104,15 @@ async function finishDraft(templateId, counts) {
     }, 1500);
   } catch (e) {
     done();
+    // Someone was put on it since the panel read it (Edit details' Next, in Real Signature):
+    // not an error, an old screen. Read it again, and offer what fits it now: Auto place for
+    // its signers (Dan's test J1, 2026-12-07).
+    if (/already has signers or blocks/.test(String(e?.message))) {
+      rsState = null;
+      await openDraft(tab, job.draftId);
+      if (!$("dr").hidden) say("Signers were added in Real Signature, so it's ready for Auto place below.", "ok");
+      return;
+    }
     say(String(e.message || e), "err");
     $("rs-go").disabled = !canFinish();
     await reportError(e, "on-draft", { path: "draft", c, job, dealId: dealId === "none" ? null : dealId,
@@ -1229,7 +1238,14 @@ const NO_BLOCKS = {
  *  already named in Edit details: blocks only, for them (the "dr" screen). */
 async function openDraft(tab, id) {
   if (drBusy || wfBusy) return;
-  if (rsState?.job?.draftId === id) { show("rs"); return; } // the same draft, choices as left
+  // The same draft, choices as left, only while it's still as the panel read it: a signer
+  // added in Real Signature since (Edit details' Next, at the same address) means a fresh
+  // read, or the panel offers Set up on a document that's past it (Dan's test J1, 2026-12-07).
+  if (rsState?.job?.draftId === id) {
+    const now = await send(tab.id, { type: "rs:draft-read", id }).catch(() => null);
+    if (now && !now.error && !now.signers && !now.blocks) { show("rs"); return; }
+    rsState = null;
+  }
   show("dr");
   $("dr-form").hidden = true;
   $("dr-ask").hidden = true;
