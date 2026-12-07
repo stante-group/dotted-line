@@ -1727,6 +1727,10 @@ async function refresh({ where: told = null } = {}) {
           // stayed, and the panel looked empty (2026-10-15).
           if (rsState?.job?.id !== job.id) await showRealsig(tab, job);
           else show("rs");
+          // The panel is showing them, so the page's "Your forms are here, click the icon"
+          // goes, every time: the hand-off's last "ready" could put it back after the first
+          // hide (Dan's test A2, 2026-12-07: notice still up beside the open panel).
+          hideNotice();
           return;
         }
         const made = await chrome.runtime.sendMessage({ type: "made:forTab", tabId: tab.id, url: tab.url });
