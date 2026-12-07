@@ -8,7 +8,7 @@ import { isPdf, hasAcroForm, countPages, toBase64, fromBase64 } from "../src/lib
 import { suggestTitle, matchAddress, addressLine } from "../src/lib/title.js";
 import { WebForms, isAllowed, readBearer, zipEntryName, pairEntries, zipBatches, WebFormsSignedOut, partiesFromFormValues, libraryNamesFrom, agentSideFromFormValues, agentSideFromContacts, combineSides, partiesFromContacts, buyerNamesFromContacts, mergeParties, peopleFromContacts } from "../src/lib/webforms-api.js";
 import { formKey } from "../src/lib/match.js";
-import { countDisagreements, buildDraftBody, signeesFromDeal, countsFromDeal, signersWithoutEmail, signerCounts, sideFromFormNames, templateSlots, isEmail, agentRoleFor, agentPerson, agentPeople, chooseAgents, unfilledRoles, fitSubject, SUBJECT_MAX, cleanSubject, subjectTooLong, companyClients } from "../src/lib/draft.js";
+import { countDisagreements, buildDraftBody, signeesFromDeal, countsFromDeal, signersWithoutEmail, signerCounts, sideFromFormNames, templateSlots, isEmail, agentRoleFor, agentSigningSide, agentPerson, agentPeople, chooseAgents, unfilledRoles, fitSubject, SUBJECT_MAX, cleanSubject, subjectTooLong, companyClients } from "../src/lib/draft.js";
 import { stripTemplate, dropUnusedSlots } from "../src/lib/layout.js";
 import { summarizeDeal, addressScore } from "../src/lib/deals.js";
 import { actingNotes, setupReport, senderFor, meFromYenta, meFromDeals, DELEGATION_VERIFIED, samePerson, isOwnCorporation, wfMatch } from "../src/lib/actor.js";
@@ -840,4 +840,14 @@ test("signer sources: the suggestion, and each source that says something else",
   const agree = signerSources({ deal: null, formNames: ["X"], labels: [{ BUYER: 1, SELLER: 0, CLIENT: 0 }], webforms: [{ BUYER: 1, SELLER: 0 }], agentSide: "BUYER" });
   assert.deepEqual(agree.others, []);
   assert.equal(countWords({ BUYER: 2, SELLER: 1 }), "2 buyers and 1 seller");
+});
+
+// 0.4.0 review: a dual deal beat "You sign as", and the agent was left off the draft.
+test("the agent's own side beats a dual or unknown deal side, never a one-sided deal", () => {
+  assert.equal(agentSigningSide("DUAL", "BUYER"), "BUYER");
+  assert.equal(agentSigningSide(null, "SELLER"), "SELLER");
+  assert.equal(agentSigningSide("SELLER", "BUYER"), "SELLER");
+  assert.equal(agentSigningSide("DUAL", null), "DUAL");
+  assert.equal(agentSigningSide("DUAL", "DUAL"), "DUAL");
+  assert.equal(agentRoleFor({ layout: null, counts: { BUYER: 1, SELLER: 1 }, dealSide: agentSigningSide("DUAL", "BUYER") }), "BUYERS_AGENT");
 });

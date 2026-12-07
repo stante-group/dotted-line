@@ -204,7 +204,7 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
     // With no agent line on the form, the agent isn't added to it (as for a template
     // without agent blocks).
     const role = auto && !lib.placedSummary(layout).agent ? null
-      : lib.agentRoleFor({ layout: auto ? null : layout, counts, dealSide: deal?.side || agentSide });
+      : lib.agentRoleFor({ layout: auto ? null : layout, counts, dealSide: lib.agentSigningSide(deal?.side, agentSide) });
     const people = role ? lib.chooseAgents(lib.agentPeople({ deal, role, me: c.me, webformsUserName, webformsUserEmail }), agentChoice) : [];
     if (people.length) agents = { signeeType: role, people };
   }
@@ -583,9 +583,11 @@ async function openActing() {
 // The path only: this script runs on Real Signature's pages alone (manifest), wherever they
 // live (sites.js), and an address written here would go stale unseen, as it had by 0.3.4.
 const STEPS_PAGE = /^\/one-time-documents\/(document|packet)\/([0-9a-f-]{36})(?:[/?#]|$)/i;
-// What a step bar marks its current step with. A class is a guess at Real's styling, so
-// steps.js trusts aria-current first; the live check of 0.4.0 says which Real uses.
-const MARKED = '[aria-current="step"], [aria-current="true"], [aria-selected="true"], [class*="active" i], [class*="current" i], [class*="selected" i]';
+// What a step bar marks its current step with, besides Real's own dot (bar, below). No
+// class-name guesses ("active", "current", "selected"): Real uses none, so they could only
+// ever match something else on the page and name a wrong step, which also kept the no-step
+// report from saying Real's bar had changed (0.4.0 audit).
+const MARKED = '[aria-current="step"], [aria-current="true"], [aria-selected="true"]';
 // A page that never shows a step (Real's bar changed): after this long, one quiet report.
 const NO_STEP_MS = 20000;
 const shown = (n) => !!(n.offsetWidth || n.offsetHeight || n.getClientRects().length);

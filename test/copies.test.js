@@ -61,7 +61,7 @@ test("each copy's own buyer line → that buyer's copy, in the deal's slot", () 
 test("copies naming nobody go in order, and that is never the default", () => {
   const plan = oneSignerPlan({ forms: [copy({}), copy({})], people: buyers, counts: BUYERS });
   assert.equal(plan.by, "order");
-  assert.deepEqual(plan.copies.map((c) => [c.form, c.slot, c.line]), [[0, 0, null], [1, 1, null]]);
+  assert.deepEqual(plan.copies.map((c) => [c.form, c.slot, c.line]), [[0, 0, 0], [1, 1, 0]]);
   assert.equal(oneSignerDefault(plan), false, "off: copies aren't always for different people");
   const short = oneSignerPlan({ forms: [copy({}), copy({})], people: [...buyers, { ...buyers[0], firstName: "Casey" }], counts: { BUYER: 3 } });
   assert.match(short.refused, /2 copies of Sample Disclosure and 3 buyers/);
@@ -169,4 +169,18 @@ test("one click stops for the agent when copies of one form would be split", () 
   // Refused (both copies name the same buyer): today's draft, no stop for it.
   const same = planDraft({ job: { ...job, forms: [copy({ txtbuyer1: "Jordan Sample" }), copy({ txtbuyer1: "Jordan Sample" })] }, c });
   assert.ok(!same.needs.some((n) => /more than one copy/.test(n)));
+});
+
+// 0.4.0 review: a copy going in order kept its slot's own line, so on a form whose one
+// shared date sits with Buyer 1 (as Auto place puts it), copy 2 lost its date.
+test("a copy in order keeps the form's shared date, on its first line", () => {
+  const body = { fieldDefinitions: [
+    { index: 0, type: "DATE", signeeType: "BUYER", signeeIndex: 0, fieldLocations: [] },
+    { index: 1, type: "SIGNATURE", signeeType: "BUYER", signeeIndex: 0, fieldLocations: [] },
+    { index: 2, type: "SIGNATURE", signeeType: "BUYER", signeeIndex: 1, fieldLocations: [] },
+  ], documentFieldValidations: [] };
+  const plan = oneSignerPlan({ forms: [copy({}), copy({})], people: buyers, counts: BUYERS });
+  const second = plan.copies[1];
+  const { body: out } = onlySigner(body, { side: "BUYER", slot: second.slot, line: second.line });
+  assert.deepEqual(out.fieldDefinitions.map((f) => [f.type, f.signeeIndex]), [["DATE", 1], ["SIGNATURE", 1]]);
 });

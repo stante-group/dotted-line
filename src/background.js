@@ -67,10 +67,16 @@ async function readSettings() {
 // (action.onClicked, startFromClick below) and can still open the side panel. Kept current
 // for placeUi, which runs on every tab change and must know it without waiting.
 let fromClick = false;
-const settingsRead = readSettings().then((s) => { fromClick = startsFromClick(s); }, () => {});
+// Until the settings are read, a click on WEBForms reaching onClicked is itself the answer:
+// placeUi gave the tab no popup, which it does only when the setting was on. A click is
+// usually what wakes the worker, and it arrives before storage answers, so waiting for
+// this fell back to the popup (and its extra click) nearly every time (0.4.0 review).
+let settingsKnown = false;
+const settingsRead = readSettings().then((s) => { fromClick = startsFromClick(s); settingsKnown = true; }, () => {});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "sync" || !changes.settings) return;
   fromClick = startsFromClick({ ...DEFAULT_SETTINGS, ...(changes.settings.newValue || {}) });
+  settingsKnown = true;
   chrome.tabs.query({}).then((tabs) => tabs.forEach((t) => placeUi(t.id, t.url))).catch(() => {});
 });
 
@@ -303,7 +309,9 @@ function recordError({ error, step, ctx }) {
     if (lastReport && Date.now() - lastReport.at < 10 * 60 * 1000 && sameFailure(lastReport.report, report)) {
       const late = reporting === "yes" && !lastReport.sent && !lastReport.auto;
       const l = { ...lastReport, repeats: (lastReport.repeats || 0) + 1, auto: lastReport.auto || late };
-      await chrome.storage.local.set({ draftStats: stats, lastReport: l });
+      // Not counted again either: the Review check re-runs on every click, and a broken
+      // one would grow "failed" with each (0.4.0 audit).
+      await chrome.storage.local.set({ lastReport: l });
       if (late) {
         post(l.report).then(async (ok) => {
           const { lastReport: now } = await chrome.storage.local.get("lastReport");
@@ -616,7 +624,7 @@ async function startJob({ wfTabId, wfForms, meta, background, auto, rsTabId = nu
 chrome.action.onClicked.addListener((tab) => {
   // Real Signature tabs open the side panel by themselves (openPanelOnActionClick).
   if (!String(tab?.url || "").startsWith(WF)) return;
-  if (!fromClick) { showPopup(tab).catch(() => {}); return; } // a stale "no popup": the popup, as before
+  if (settingsKnown && !fromClick) { showPopup(tab).catch(() => {}); return; } // a stale "no popup": the popup, as before
   // A second click while the first is still reading WEBForms would make a second hand-off
   // of the same forms. In memory: a worker restart ends that first one anyway.
   if (clickStarts.has(tab.id)) return;

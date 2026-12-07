@@ -116,7 +116,7 @@ export function oneSignerPlan({ forms, people = [], counts = {} }) {
       return who.length === 1 ? who[0] : -1;
     }) : null;
     if (fromText && fromText.every((s) => s >= 0) && new Set(fromText).size === g.length) {
-      g.forEach((i, k) => mine.push({ form: i, slot: fromText[k], line: null, name: personName(onSide[fromText[k]]) }));
+      g.forEach((i, k) => mine.push({ form: i, slot: fromText[k], line: 0, name: personName(onSide[fromText[k]]) }));
       by = by === "order" ? "mixed" : "form";
     } else if (fromText && fromText.some((s) => s >= 0)) {
       // Some copy's printed text names one of them, but the copies don't name one different
@@ -132,7 +132,10 @@ export function oneSignerPlan({ forms, people = [], counts = {} }) {
       if (g.length !== n) {
         return refuse(side, `${g.length} copies of ${name} and ${n} ${word(side, n)}, and the copies don't name anybody, so it can't tell who gets which. Every copy gets every ${word(side)}.`);
       }
-      g.forEach((i, k) => mine.push({ form: i, slot: k, line: null, name: onSide[k] ? personName(onSide[k]) : "" }));
+      // Each copy is filled for one person, on its first line, as with names typed
+      // below: that line carries the form's one shared date (Auto place gives it to the
+      // first signer), and keeping the slot's own line instead dropped it (0.4.0 review).
+      g.forEach((i, k) => mine.push({ form: i, slot: k, line: 0, name: onSide[k] ? personName(onSide[k]) : "" }));
       by = by === "form" ? "mixed" : "order";
     } else {
       // Every copy must name exactly one person, and that person must be one of the side's

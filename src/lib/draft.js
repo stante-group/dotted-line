@@ -99,7 +99,7 @@ export function signerCounts({ deal, formNames, templates = [], labels = [], web
   // test B1, 2026-12-07: a seller-only form from a buyer's agent). The panel shows WEBForms'
   // numbers beside it, one click away (signerSources).
   const formSide = byTemplate || byLabels;
-  const againstWf = !deal?.side && formSide && (agentSide === "BUYER" || agentSide === "SELLER") && formSide !== agentSide;
+  const againstWf = !deal && formSide && (agentSide === "BUYER" || agentSide === "SELLER") && formSide !== agentSide;
   if (deal?.side === "BUYER") { side = "BUYER"; by = "deal"; why = "This deal is buy-side, so its buyers sign; the sellers sign with their own agent."; }
   else if (deal?.side === "SELLER") { side = "SELLER"; by = "deal"; why = "This deal is listing-side, so its sellers sign; the buyers sign with their own agent."; }
   else if (againstWf) {
@@ -279,6 +279,16 @@ const AGENT_FOR_SIDE = { BUYER: "BUYERS_AGENT", SELLER: "SELLERS_AGENT" };
  *  A form both sides sign (an agreement to represent buyer and seller) has agent lines too,
  *  so with no template the deal's own side names the role — the agent's role on that deal.
  *  Both sides and no deal side to go on (no deal, or a dual deal) → null: nothing says which. */
+/** The side the agent signs for, for agentRoleFor: a deal that names one side, else the
+ *  agent's own side (the panel's "You sign as", or WEBForms), else whatever the deal says.
+ *  A DUAL deal must not beat the agent's pick: AGENT_FOR_SIDE has no DUAL, so the agent
+ *  was quietly left off the draft the panel had promised them on (0.4.0 review). Same
+ *  order as the panel's own (updateAgent). */
+export function agentSigningSide(dealSide, agentSide) {
+  const one = (s) => (s === "BUYER" || s === "SELLER" ? s : null);
+  return one(dealSide) || one(agentSide) || dealSide || agentSide || null;
+}
+
 export function agentRoleFor({ layout, counts, dealSide = null }) {
   if (layout) {
     const roles = [...new Set((layout.signeeConfigs || []).map((c) => c.signeeType).filter((t) => AGENT_ROLES.includes(t)))];
