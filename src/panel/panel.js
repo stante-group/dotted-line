@@ -1558,11 +1558,15 @@ async function placeDraft(tab, id, side = null) {
       // a note (lines left for the agent) to read.
       maybeClose("placed", tab, { added: r.added, note: !!r.note, busy: false });
     } else {
-      say(NO_BLOCKS[r.outcome] || (r.skipped
+      // Lines left for the agent are the reason when nothing else was placed: say that, not
+      // "signers who aren't on this document" (Dan's test J7, 2026-12-07: a customer form
+      // with a buyer and a seller on the draft).
+      const why = NO_BLOCKS[r.outcome] || (r.skipped
         // Read from the saved draft: blocks deleted on Prepare but not saved are still there
         // (Dan's test, 2026-12-07), and a reload would lose those unsaved changes anyway.
         ? `Every block Dotted Line would place is already on this document. ${REMOVED_BLOCKS}`
-        : "This form's signature lines are all for signers who aren't on this document. Check Edit details."), "warn");
+        : r.note ? null : "This form's signature lines are all for signers who aren't on this document. Check Edit details.");
+      sayAll([...(why ? [{ text: why, level: "warn" }] : []), ...(r.note ? [{ text: r.note, level: "warn" }] : [])]);
       $("dr-go").disabled = false;
     }
   } catch (e) {

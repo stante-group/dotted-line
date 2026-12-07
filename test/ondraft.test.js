@@ -358,3 +358,9 @@ test("the home page's list: uploads and packets together, newest first, each say
   assert.deepEqual(homeList(undefined, undefined, now), []);
   assert.equal(agoWords(now - min, now), "1 minute ago");
 });
+
+test("a document whose only lines were left for the agent says that, not 'signers who aren't on it'", async () => {
+  const { packetPlacedSummary } = await import("../src/lib/ondraft.js");
+  const s = packetPlacedSummary([{ name: "Customer Acknowledgement.pdf", added: 0, skipped: 0, note: "2 customer signature lines weren't placed: x." }]);
+  assert.deepEqual(s.items.map((i) => i.text), ["Customer Acknowledgement.pdf: 2 customer signature lines weren't placed: x."]);
+});
