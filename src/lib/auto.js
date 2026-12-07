@@ -147,6 +147,13 @@ export function planDraft({ job, c, remembered = {}, agentMode = "one" }) {
   // blocks, or a form placed from its labels has an agent line (background.js `placed`).
   const agentOn = picked.some((t) => t.agentRole)
     || templateIds.some((id, i) => id === "auto" && job.forms[i].placed?.agent);
+  // An agent line placed from the labels, both sides signing and nothing to say which agent
+  // this is: the panel asks "You sign as" rather than leave the agent off (Dan's test D1,
+  // 2026-12-07, where that left the form with no blocks at all).
+  if (!side && counts.BUYER > 0 && counts.SELLER > 0
+    && templateIds.some((id, i) => id === "auto" && job.forms[i].placed?.agent)) {
+    needs.push("Both buyers and sellers sign and nothing says which agent you are — choose whether you sign as buyer's or seller's agent.");
+  }
   return {
     ready: needs.length === 0,
     needs,

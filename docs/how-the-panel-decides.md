@@ -163,7 +163,27 @@ It never switches the number by itself, and a number typed by hand gets no note.
 Real Signature refuses the whole document if any signer has a blank email or name, so
 those people are left off and named in the panel (`signeesFromDeal`,
 `signersWithoutEmail`). If "Add the agent as a signer" is ticked, the agent chosen is
-added after them.
+added after them, as the buyer's or seller's agent (`agentRoleFor`). With no template that
+names the role, the side decides: the reZEN deal's, else the agent's side in WEBForms,
+else the only side signing. When both sides sign and nothing says which agent this is, the
+panel asks "You sign as" and Finish waits for an answer; one click stops for it. Before
+2026-12-07 the agent was quietly left off instead, and a Customer Acknowledgement (whose
+only placed line is the agent's) got no blocks at all.
+
+```mermaid
+flowchart TD
+  T{"Template names an<br/>agent role?"} -- yes --> TR["That role"]
+  T -- "no (No template, Auto place)" --> DS{"Deal's side, or the agent's<br/>side in WEBForms?"}
+  DS -- "buy / list" --> DR["Buyer's / seller's agent"]
+  DS -- "none" --> ONE{"Only one side signs?"}
+  ONE -- yes --> OR["That side's agent"]
+  ONE -- "no, both" --> ASK["The panel asks 'You sign as';<br/>one click stops to ask"]
+
+  classDef q fill:#eaf0ff,stroke:#1d4ed8,color:#1b2433
+  classDef out fill:#ffffff,stroke:#1b2433,color:#1b2433
+  class T,DS,ONE q
+  class TR,DR,OR,ASK out
+```
 
 ```mermaid
 flowchart TD

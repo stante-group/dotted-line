@@ -309,6 +309,7 @@
   <section id="rs" hidden>
     <h2 id="rs-screen-title" class="screen-title">Set up the document</h2>
     <p id="rs-status" class="note"></p>
+    <p id="rs-away-wrap" class="note" hidden>Not making this one? <button id="rs-away" class="link" type="button">Put these forms away</button></p>
     <div id="rs-form" hidden>
       <div id="rs-needs"></div>
       <div class="with-i">
@@ -352,6 +353,16 @@
         <button class="i" type="button" aria-expanded="false" aria-controls="tip-agent" aria-label="About the agent as a signer">i</button>
       </div>
       <div id="tip-agent" class="tip" hidden>Adds the deal's agent as Buyer's or Seller's agent, on the forms whose template has agent blocks, or that have no template. With no template on a form both sides sign, the deal's side decides which agent role. Ticked for you when a template has agent blocks. <span id="rs-agent-more"></span></div>
+      <!-- No deal side, no WEBForms side and both sides signing: the agent says which agent
+           they are, rather than the box being quietly ignored (Dan's test D1, 2026-12-07). -->
+      <div id="rs-agent-side-wrap" hidden>
+        <label for="rs-agent-side">You sign as</label>
+        <select id="rs-agent-side">
+          <option value="">Choose…</option>
+          <option value="BUYER">Buyer's agent</option>
+          <option value="SELLER">Seller's agent</option>
+        </select>
+      </div>
       <div id="rs-agent-pick-wrap" hidden>
         <label for="rs-agent-pick">Who signs as agent</label>
         <select id="rs-agent-pick"></select>
@@ -376,7 +387,7 @@
 
 
   <footer>
-    <p>Free, from <a href="https://dealdates.app" target="_blank" rel="noopener">Deal Dates</a>: your deal deadlines in your inbox at 6am.</p>
+    <p>Free and open source, made by the <a href="https://dealdates.app" target="_blank" rel="noopener">Deal Dates</a> team.</p>
     <p class="fine">Not affiliated with or endorsed by Lone Wolf Technologies, CREA or The Real Brokerage Inc.</p>
   </footer>
   <script type="module" src="panel.js"></script>
