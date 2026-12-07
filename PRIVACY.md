@@ -1,6 +1,6 @@
 # Dotted Line — privacy policy
 
-Last updated: November 9, 2026
+Last updated: December 7, 2026
 
 Dotted Line is a free, open-source browser extension made by the Deal Dates team. It
 turns forms you filled in CREA WEBForms into a draft in Real Signature.
@@ -124,7 +124,9 @@ On your own computer, in the extension's storage:
   last error report (for its Send button) and today's count of drafts that worked;
 - after an update, the new version number until you've seen its "What's new" note;
 - while a document on Review has something missing, that document's Real Signature ID, so
-  the toolbar icon can show its dot (gone when you leave it, or when Chrome closes).
+  the toolbar icon can show its dot (gone when you leave it, or when Chrome closes);
+- the day it last reported that it couldn't tell Real Signature's step, with the version
+  and the code, so that report goes once a day at most.
 
 While a draft is being made, the forms and their signers wait in the extension's storage
 until the draft is done, and are deleted then — or after an hour if you never finish it.
