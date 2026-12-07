@@ -205,14 +205,16 @@ flowchart TD
 
 When the same form is ticked more than once (by WEBForms' library code, else its name) and
 more than one person signs on that side, the panel offers **One signer per copy**: each
-copy keeps only its own signer instead of every one (`oneSignerPlan`, issue #9). A copy
+copy gets only its own signer's blocks instead of every one's (`oneSignerPlan`, issue #9). A copy
 given to the wrong person is signed by the wrong person, so it never guesses. The panel
 lists who gets which copy before Finish draft; when the names don't settle it, the box is
 greyed out, the panel says why, and every copy keeps every signer, as without it.
 
-The copy keeps the deal's slot for its signer (the second buyer is Buyer 2 on their copy),
-the blocks of the copy's first signer line (or its own slot's, going in order), and the
-agent's role untouched. One click stops and hands over to the panel whenever the box would
+Every signer stays on every copy, in the deal's slots: Real Signature shares a packet's
+signers across its documents, and a copy with Buyer 2 but no Buyer 1 had Buyer 1 filled
+back in and its blocks shown as Buyer 1's (Dan's test, 2026-12-07). What differs per copy
+is the blocks: the copy's own signer's only (the second buyer's as Buyer 2), taken from the
+copy's first signer line (or its own slot's, going in order). The agent's role is untouched. One click stops and hands over to the panel whenever the box would
 apply, so the agent always sees the list.
 
 ```mermaid

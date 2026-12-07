@@ -1,7 +1,8 @@
 // One signer per copy (issue #9). Two or more copies of one form in a packet are usually a
 // form that takes one signer, filled once per buyer (or seller). Each copy used to get every
 // role — Buyer 1 and Buyer 2 on both — and the agent deleted the extra one per copy by hand.
-// With "One signer per copy" ticked in the panel, each copy keeps only its own signer.
+// With "One signer per copy" ticked in the panel, each copy keeps only its own signer's
+// blocks; every signer stays on every copy, because a packet shares them (onlySigner).
 //
 // A copy given to the wrong person gets signed by the wrong person, so this never guesses:
 // who gets which copy is shown before Finish draft, and when the names on the copies don't
@@ -149,10 +150,14 @@ export function oneSignerDefault(plan) {
   return !!plan?.offer && !plan.refused && plan.by === "form";
 }
 
-/** A copy's draft body with only its own signer on `side`: that side's blocks for `slot`
- *  kept (or the copy's first signer's moved to `slot`, when the form has a line for one
- *  signer only), every other slot's blocks, validations and signee taken off, and the side's
- *  role cut down to reach `slot`. Other sides and the agent are left alone. a: one of
+/** A copy's draft body with only its own signer's BLOCKS on `side`: that side's blocks for
+ *  `slot` kept (or the copy's first signer's moved to `slot`, when the form has a line for
+ *  one signer only), every other slot's blocks and validations taken off. Every signee and
+ *  every role stay, as a packet needs them: Real Signature shares a packet's signer slots
+ *  across its documents, and a copy saved with Buyer 2 and no Buyer 1 got Buyer 1 filled
+ *  back in, with the blocks then showing as Buyer 1's (Dan's test G2, 2026-12-07). So both
+ *  buyers are on both copies, and each copy's blocks are its own buyer's only (Dan's call).
+ *  Other sides and the agent are left alone. a: one of
  *  oneSignerPlan's copies, with its side. → {body, blocks: how many of the side's blocks
  *  the copy kept, hadBlocks: whether it had any to begin with} — some before and none after
  *  is said in the draft-ready notes, so the agent places them. */
@@ -170,11 +175,8 @@ export function onlySigner(body, { side, slot, line = null }) {
   }
   const validations = (body.documentFieldValidations || [])
     .filter((v) => map.has(v.fieldIndex)).map((v) => ({ ...v, fieldIndex: map.get(v.fieldIndex) }));
-  const configs = (body.signeeConfigs || []).map((c) => (c.signeeType === side ? { ...c, minNum: 0, maxNum: slot + 1 } : c));
-  const signees = (body.defaults?.signees || []).filter((s) => s.signeeType !== side || s.signeeIndex === slot);
   return {
-    body: { ...body, fieldDefinitions: kept, documentFieldValidations: validations, signeeConfigs: configs,
-      defaults: { ...(body.defaults || {}), signees } },
+    body: { ...body, fieldDefinitions: kept, documentFieldValidations: validations },
     blocks: kept.filter((f) => f.signeeType === side).length,
     hadBlocks: ofSide.length > 0,
   };

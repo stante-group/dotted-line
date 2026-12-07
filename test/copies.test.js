@@ -97,14 +97,17 @@ function twoBuyerBody() {
     agents: { signeeType: "BUYERS_AGENT", people: [{ name: "Alex Example", email: "alex@example.com" }] } });
 }
 
-test("a copy keeps only its signer's blocks and signee, and the agent's", () => {
+test("a copy keeps only its signer's blocks, and every signee and role (a packet shares them)", () => {
   const { body, blocks } = onlySigner(twoBuyerBody(), { side: "BUYER", slot: 1, line: null });
   assert.equal(blocks, 2);
   assert.deepEqual(body.fieldDefinitions.map((f) => [f.index, f.signeeType, f.signeeIndex]),
     [[0, "BUYER", 1], [1, "BUYER", 1], [2, "BUYERS_AGENT", 0]], "Buyer 1's blocks off, the agent's kept");
   assert.deepEqual(body.documentFieldValidations.map((v) => v.fieldIndex), [1], "validations follow the renumbering");
-  assert.deepEqual(body.defaults.signees.map((s) => [s.signeeType, s.signeeIndex, s.name]), [["BUYER", 1, "Riley Sample"], ["BUYERS_AGENT", 0, "Alex Example"]]);
-  assert.equal(body.signeeConfigs.find((c) => c.signeeType === "BUYER").maxNum, 2, "reaches Buyer 2");
+  // Dan's test G2 (2026-12-07): a copy saved without Buyer 1 had Buyer 1 filled back in by
+  // Real Signature's packet, and its blocks then showed as Buyer 1's. Both stay.
+  assert.deepEqual(body.defaults.signees.map((s) => [s.signeeType, s.signeeIndex, s.name]),
+    [["BUYER", 0, "Jordan Sample"], ["BUYER", 1, "Riley Sample"], ["BUYERS_AGENT", 0, "Alex Example"]]);
+  assert.deepEqual(body.signeeConfigs, twoBuyerBody().signeeConfigs, "roles unchanged");
   assert.equal(body.defaults.transactionId, "deal-1", "the rest of the body is kept");
 });
 
@@ -123,14 +126,13 @@ test("a one-signer template: the second copy's signer takes Buyer 1's blocks", (
   assert.ok(body.fieldDefinitions.filter((f) => f.signeeType === "BUYER").every((f) => f.signeeIndex === 1));
 });
 
-test("no template (or Auto place found nothing): only the roles and signees change", () => {
+test("no template (or Auto place found nothing): nothing changes", () => {
   const counts = { BUYER: 2 };
   const none = buildDraftBody({ draft: { name: "x" }, layout: null, name: "x", counts, signees: signeesFromDeal({ participants: buyers }, counts), sender: null });
   const { body, blocks, hadBlocks } = onlySigner(none, { side: "BUYER", slot: 0 });
   assert.equal(blocks, 0);
   assert.equal(hadBlocks, false, "nothing to say: there were none");
-  assert.deepEqual(body.signeeConfigs, [{ signeeType: "BUYER", minNum: 0, maxNum: 1 }]);
-  assert.deepEqual(body.defaults.signees.map((s) => s.name), ["Jordan Sample"]);
+  assert.deepEqual(body, none);
 });
 
 test("one click stops for the agent when copies of one form would be split", () => {
