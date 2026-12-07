@@ -5,6 +5,9 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **No "already has signers" error on an upload you've moved on with.** If you added
+  signers in Real Signature after the panel first showed the document, the panel now reads
+  it again and offers Auto place, instead of the setup that no longer fits.
 - **"You sign as".** When both buyers and sellers sign and nothing says which agent you
   are, the panel now asks whether you sign as the buyer's or seller's agent, instead of
   quietly leaving you off. On a Customer Acknowledgement that left the form with no blocks.
