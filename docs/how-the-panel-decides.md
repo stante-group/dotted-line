@@ -48,6 +48,14 @@ scores 0, and the first is picked.
 Only the agent's own clients sign through them; the other side signs with their own agent
 (`signerCounts`).
 
+With No deal, the form's own lines (or a template's blocks) beat the agent's side in
+WEBForms when they are all the other side's: those lines are the only places anyone can
+sign, and following WEBForms made a draft with no signer blocks (Dan's decision on test
+B1, 2026-12-07: a seller-only REALTOR® Cooperation form sent by the buyer's agent). The
+panel says so on its one Signers line, "1 seller · from the form", with "WEBForms says 2
+buyers. Use that instead" under it, and one click stops for the agent to see it
+(`signerSources`). A picked deal still decides.
+
 Placing from a form's own labels never uses the deal to decide a **customer's** side
 (Alberta: someone the agent does not represent, on either side). On a customer form the
 customer's lines go to the side its title names ("Tenant Customer…" is the buyer slot), and
@@ -80,7 +88,9 @@ flowchart TD
   A(["Deal picked, or No deal"]) --> D{"Is the deal buy side or<br/>listing side in reZEN?"}
   D -- yes --> D1["That side's clients sign"]
   D -- "dual, unknown or no deal" --> E{"Is the agent's email on the<br/>WEBForms form or Contacts<br/>as one side's agent?"}
-  E -- yes --> E1["That side signs<br/>(both, if on both)"]
+  E -- yes --> OS{"No deal, and the templates or<br/>labels are all the OTHER side's?"}
+  OS -- yes --> O1["The form's side signs;<br/>WEBForms' side offered beside it;<br/>one click stops"]
+  OS -- no --> E1["That side signs<br/>(both, if on both)"]
   E -- no --> TP{"Do the picked templates have<br/>blocks for one side only?"}
   TP -- yes --> T1["That side signs"]
   TP -- no --> LB{"Do the forms placed from their labels<br/>have signing lines for one side only?"}
@@ -91,8 +101,8 @@ flowchart TD
 
   classDef q fill:#eaf0ff,stroke:#1d4ed8,color:#1b2433
   classDef out fill:#ffffff,stroke:#1b2433,color:#1b2433
-  class D,E,TP,LB,FN q
-  class A,D1,E1,T1,L1,F1,BOTH out
+  class D,E,OS,TP,LB,FN q
+  class A,D1,O1,E1,T1,L1,F1,BOTH out
 ```
 
 When placing from labels, the form's title decides whose customer lines and bare

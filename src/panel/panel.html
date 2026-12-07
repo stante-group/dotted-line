@@ -153,6 +153,18 @@
     ul.copies li { margin: 2px 0; overflow-wrap: anywhere; }
     .tip { background: var(--paper-2); border-radius: 8px; padding: 8px 10px; margin: 4px 0 8px; font-size: 12.5px; color: #3b4456; }
     .with-i { display: flex; align-items: center; }
+    /* The Set up screen's one-line Signers (2026-12-07): name, what and from where, Change. */
+    .signers-line { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 0; }
+    .signers-line .field-name { font-size: 13px; font-weight: 600; width: 58px; flex: none; }
+    .signers-line .sum { flex: 1; }
+    .signers-line .sum .from, .signers-edit .from { color: var(--muted); }
+    .alt-line { margin: 6px 0 0 66px; font-size: 13px; color: #3b4456; }
+    .signers-edit { margin: 8px 0 0 66px; }
+    .signers-edit fieldset { border: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; }
+    .signers-edit legend { color: var(--muted); font-size: 13px; padding: 0; margin-bottom: 4px; }
+    .signers-edit label.src { display: flex; gap: 8px; align-items: baseline; font-weight: 400; margin: 0; font-size: 13.5px; }
+    .signers-edit label.src input { accent-color: var(--pen); }
+    #rs-templates .form { border: none; padding: 0; margin: 14px 0 0; }
     .with-i label { margin-right: 0; }
     .with-i label.check { margin-top: 12px; }
 
@@ -316,7 +328,7 @@
         <label for="rs-deal">reZEN deal</label>
         <button class="i" type="button" aria-expanded="false" aria-controls="tip-deal" aria-label="About the deal">i</button>
       </div>
-      <div id="tip-deal" class="tip" hidden>Your open deals and listings, best address match first. The draft is attached to this deal, and its clients fill in the signers. Choose <b>No deal</b> for a standalone form. Pick the deal here rather than later in Real Signature: attached there, its clients aren't added as signers.</div>
+      <div id="tip-deal" class="tip" hidden><span id="rs-deal-notes"></span>Your open deals and listings, best address match first. The draft is attached to this deal, and its clients fill in the signers. Choose <b>No deal</b> for a standalone form. Pick the deal here rather than later in Real Signature: attached there, its clients aren't added as signers.</div>
       <select id="rs-deal"></select>
       <div id="rs-warn"></div>
       <p id="rs-deal-first" class="note" hidden>Choose the deal, or No deal.</p>
@@ -326,16 +338,23 @@
       <h2>Templates<button class="i" type="button" aria-expanded="false" aria-controls="tip-templates" aria-label="About templates">i</button></h2>
       <div id="tip-templates" class="tip" hidden>A template places the signature, initial and date blocks for you. Only your Real Signature templates that have blocks and the same number of pages as the form are listed. Your choice is remembered for next time. Auto place puts the blocks where the form's printed labels say ("Signature of Buyer", "Seller's Initials", "Signed and dated … on"). With no template, you place the blocks in Real Signature.</div>
       <div id="rs-templates"></div>
-      <h2>Signers<button class="i" type="button" aria-expanded="false" aria-controls="tip-signers" aria-label="How the signers are set">i</button></h2>
-      <div id="tip-signers" class="tip" hidden><span id="rs-counts-why"></span>
-        As many as the forms name; when they name nobody on a side, as many as the reZEN deal has; failing both, two. When the forms and the deal differ, it says so under the numbers. Blocks for signers beyond these numbers are left off.</div>
-      <div class="row">
-        <label>Buyers <input id="rs-buyers" type="number" min="0" max="4" value="2"></label>
-        <label>Sellers <input id="rs-sellers" type="number" min="0" max="4" value="2"></label>
+      <!-- Signers on one line, with where the count came from (Dan's design, 2026-12-07): the
+           numbers only under Change, and a source that says otherwise as one quiet line with
+           its one action, never a warning box. -->
+      <div class="signers-line">
+        <span class="field-name">Signers</span>
+        <span id="rs-signers-sum" class="sum" aria-live="polite"></span>
+        <button id="rs-signers-change" class="link" type="button" aria-expanded="false" aria-controls="rs-signers-edit">Change</button>
       </div>
-      <!-- When the forms and the reZEN deal count a side differently: said right here, under
-           the number it's about, with the other number one click away. -->
-      <div id="rs-counts-check" aria-live="polite"></div>
+      <p id="rs-signers-alt" class="alt-line" hidden><span id="rs-signers-alt-text"></span> <button id="rs-signers-use" class="link" type="button">Use that instead</button></p>
+      <div id="rs-signers-edit" class="signers-edit" hidden>
+        <fieldset id="rs-sources" hidden><legend>Take them from</legend><div id="rs-sources-list"></div></fieldset>
+        <div class="row">
+          <label>Buyers <input id="rs-buyers" type="number" min="0" max="4" value="2"></label>
+          <label>Sellers <input id="rs-sellers" type="number" min="0" max="4" value="2"></label>
+        </div>
+        <p id="rs-counts-why" class="note"></p>
+      </div>
       <!-- Copies of one form ticked (issue #9): each copy can get only its own signer. Who
            gets which copy is listed here before Finish draft; when the names don't settle
            it, the line says why and every copy keeps every signer. -->

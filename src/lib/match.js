@@ -42,7 +42,7 @@ export function sideMismatch(template, side) {
   if (!side || !slots) return null;
   const other = side === "BUYER" ? "SELLER" : "BUYER";
   if ((slots[side] || 0) > 0 || !((slots[other] || 0) > 0)) return null;
-  return `it has ${other.toLowerCase()} blocks only, and this deal's signers are ${side.toLowerCase()}s`;
+  return `it has ${other.toLowerCase()} blocks only, and the signers here are ${side.toLowerCase()}s`;
 }
 
 /** A remembered choice is {id, template, form, at} — the names as they were when picked, for

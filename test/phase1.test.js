@@ -798,10 +798,17 @@ test("signer counts: forms placed from their labels set the side and the number"
   assert.deepEqual(signerCounts({ deal: null, formNames: ["X"], labels: [] }).counts, { BUYER: 2, SELLER: 2 });
 });
 
-test("signer counts: names in WEBForms, the deal's side and its people still come first", () => {
+test("signer counts: names in WEBForms and the deal's side come first; with No deal the form's one side beats WEBForms' side", () => {
   const l = [{ BUYER: 0, SELLER: 1, CLIENT: 0 }];
   assert.deepEqual(signerCounts({ deal: null, formNames: ["X"], labels: l, webforms: [{ BUYER: 0, SELLER: 2 }] }).counts, { BUYER: 0, SELLER: 2 });
-  assert.equal(signerCounts({ deal: null, formNames: ["X"], labels: l, agentSide: "BUYER" }).counts.SELLER, 0);
+  // With No deal, a form whose lines are all one side's is signed by that side, even against
+  // the agent's side in WEBForms (Dan's decision on test B1, 2026-12-07)...
+  const b1 = signerCounts({ deal: null, formNames: ["X"], labels: l, agentSide: "BUYER", webforms: [{ BUYER: 2, SELLER: 0 }] });
+  assert.deepEqual(b1.counts, { BUYER: 0, SELLER: 1 });
+  assert.equal(b1.by, "form");
+  assert.match(b1.why, /only has seller signing lines.*buyer's agent in WEBForms/);
+  // ...but a picked deal still decides.
+  assert.equal(signerCounts({ deal: { side: "BUYER", participants: [] }, formNames: ["X"], labels: l, agentSide: "BUYER" }).counts.SELLER, 0);
   // A template beside the labels keeps the floor of two.
   assert.deepEqual(signerCounts({ deal: null, formNames: ["X"], labels: l, templates: [{ BUYER: 0, SELLER: 1 }] }).counts, { BUYER: 0, SELLER: 2 });
 });
@@ -822,4 +829,15 @@ test("company clients: every signer on the one signing side is a company, from t
   assert.equal(companyClients(deal(person("BUYER")), { BUYER: 0, SELLER: 1 }), false);
   // never from the name alone: a person named with "Ltd." is a person
   assert.equal(companyClients(deal({ ...person("SELLER"), lastName: "Sample Ltd." }), { BUYER: 0, SELLER: 1 }), false);
+});
+
+test("signer sources: the suggestion, and each source that says something else", async () => {
+  const { signerSources, countWords } = await import("../src/lib/draft.js");
+  const b1 = signerSources({ deal: null, formNames: ["X"], labels: [{ BUYER: 0, SELLER: 1, CLIENT: 0 }], webforms: [{ BUYER: 2, SELLER: 0 }], agentSide: "BUYER" });
+  assert.equal(countWords(b1.pick.counts), "1 seller");
+  assert.deepEqual(b1.others.map((o) => [o.by, countWords(o.counts)]), [["webforms", "2 buyers"]]);
+  // All agree: nothing else to offer.
+  const agree = signerSources({ deal: null, formNames: ["X"], labels: [{ BUYER: 1, SELLER: 0, CLIENT: 0 }], webforms: [{ BUYER: 1, SELLER: 0 }], agentSide: "BUYER" });
+  assert.deepEqual(agree.others, []);
+  assert.equal(countWords({ BUYER: 2, SELLER: 1 }), "2 buyers and 1 seller");
 });

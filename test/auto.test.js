@@ -107,7 +107,7 @@ test("a usual template with blocks only for the other side → the panel, never 
   const sellerOnly = tpl({ slots: { BUYER: 0, SELLER: 2, AGENT: 0 }, agentRole: null });
   const p = planDraft({ job: job(), c: { me, deals: [deal()], templates: [sellerOnly] }, remembered });
   assert.equal(p.ready, false);
-  assert.match(p.needs.join(" "), /isn't used — it has seller blocks only, and this deal's signers are buyers/);
+  assert.match(p.needs.join(" "), /isn't used — it has seller blocks only, and the signers here are buyers/);
   // the buy-side choice is looked up first once there is one
   const perSide = { ...remembered, "lib:AREA0001|BUYER": { id: "t2", template: "Offer - Buyer", form: "x", at: 2 } };
   const q = planDraft({ job: job(), c: { me, deals: [deal()], templates: [sellerOnly, tpl({ id: "t2" })] }, remembered: perSide });
@@ -246,4 +246,13 @@ test("one click stops to ask which agent you are when both sides sign and nothin
   const ask = (agentSide) => planDraft({ job: { address: "", buyerNames: [], forms: [form], agentSide }, c, remembered: {} });
   assert.ok(ask(null).needs.some((n) => /which agent you are/.test(n)), "no side: asks");
   assert.ok(!ask("BUYER").needs.some((n) => /which agent you are/.test(n)), "WEBForms says buyer's agent: no question");
+});
+
+// Dan's test B1 (2026-12-07): No deal, buyer's agent in WEBForms, a seller-only form. The form's
+// line decides (1 seller), and one click stops so the agent sees it.
+test("one click stops when the form's one side overrules the agent's side in WEBForms", () => {
+  const form = { name: "REALTOR® Cooperation Disclosure and Consent Form", pageCount: 1, placed: { blocks: 2, agent: false, slots: { BUYER: 0, SELLER: 1, CLIENT: 0 } } };
+  const p = planDraft({ job: { address: "", buyerNames: [], forms: [form], agentSide: "BUYER", parties: { BUYER: 2, SELLER: 0 } }, c: { me: { id: "me", type: "AGENT" }, deals: [], templates: [] }, remembered: {} });
+  assert.deepEqual(p.counts, { BUYER: 0, SELLER: 1 });
+  assert.ok(p.needs.some((n) => /only has seller lines, but you're the buyer's agent/.test(n)), p.needs.join(" | "));
 });

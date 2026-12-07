@@ -92,21 +92,33 @@ export function signerCounts({ deal, formNames, templates = [], labels = [], web
   const formsAre = (side) => `${many(formNames) ? "these are" : "this is a"} ${side === "BUYER" ? "buyer" : "seller"}'s form${many(formNames) ? "s" : ""}`;
   const tpl = (side) => `your template${many(templates) ? "s only have" : " only has"} ${side === "BUYER" ? "buyer" : "seller"} blocks`;
 
-  let side, why;
-  if (deal?.side === "BUYER") { side = "BUYER"; why = "This deal is buy-side, so its buyers sign; the sellers sign with their own agent."; }
-  else if (deal?.side === "SELLER") { side = "SELLER"; why = "This deal is listing-side, so its sellers sign; the buyers sign with their own agent."; }
+  let side, why, by;
+  // With no deal to say, a form whose lines (or template blocks) are all one side's is
+  // signed by that side, even against the agent's side in WEBForms: those lines are the only
+  // places anyone can sign, so following WEBForms made a draft with no blocks at all (Dan's
+  // test B1, 2026-12-07: a seller-only form from a buyer's agent). The panel shows WEBForms'
+  // numbers beside it, one click away (signerSources).
+  const formSide = byTemplate || byLabels;
+  const againstWf = !deal?.side && formSide && (agentSide === "BUYER" || agentSide === "SELLER") && formSide !== agentSide;
+  if (deal?.side === "BUYER") { side = "BUYER"; by = "deal"; why = "This deal is buy-side, so its buyers sign; the sellers sign with their own agent."; }
+  else if (deal?.side === "SELLER") { side = "SELLER"; by = "deal"; why = "This deal is listing-side, so its sellers sign; the buyers sign with their own agent."; }
+  else if (againstWf) {
+    side = formSide; by = "form";
+    why = `This form only has ${formSide === "BUYER" ? "buyer" : "seller"} ${byTemplate ? "blocks" : "signing lines"}, so the ${formSide === "BUYER" ? "buyers sign" : "sellers sign"}, though you're the ${agentSide === "BUYER" ? "buyer's" : "listing"} agent in WEBForms.`;
+  }
   // No deal side: the agent emails on the WEBForms form say which side the agent is on
   // (agentSideFromFormValues) — the buyer's agent's clients are the buyers.
-  else if (agentSide === "BUYER") { side = "BUYER"; why = "You're the buyer's agent on the WEBForms form, so the buyers sign; the sellers sign with their own agent."; }
-  else if (agentSide === "SELLER") { side = "SELLER"; why = "You're the listing agent on the WEBForms form, so the sellers sign; the buyers sign with their own agent."; }
-  else if (agentSide === "DUAL" && !byTemplate && !byLabels) { side = "BOTH"; why = "You're the agent for both sides on the WEBForms form, so buyers and sellers both sign."; }
+  else if (agentSide === "BUYER") { side = "BUYER"; by = "webforms"; why = "You're the buyer's agent on the WEBForms form, so the buyers sign; the sellers sign with their own agent."; }
+  else if (agentSide === "SELLER") { side = "SELLER"; by = "webforms"; why = "You're the listing agent on the WEBForms form, so the sellers sign; the buyers sign with their own agent."; }
+  else if (agentSide === "DUAL" && !byTemplate && !byLabels) { side = "BOTH"; by = "webforms"; why = "You're the agent for both sides on the WEBForms form, so buyers and sellers both sign."; }
   else {
     const lead = deal?.side === "DUAL" ? "Dual representation" : deal ? "Couldn't tell which side this deal is" : "No deal";
+    by = "form";
     if (byTemplate) { side = byTemplate; why = `${lead}, and ${tpl(side)}, so only the ${side === "BUYER" ? "buyers" : "sellers"} sign.`; }
     // Before the form's name: the lines Auto place found are what will be placed.
     else if (byLabels) { side = byLabels; why = `${lead}, and ${many(formNames) ? "these forms" : "this form"} only ${many(formNames) ? "have" : "has"} ${side === "BUYER" ? "buyer" : "seller"} signing lines, so only the ${side === "BUYER" ? "buyers" : "sellers"} sign.`; }
     else if (byName) { side = byName; why = `${lead}, and ${formsAre(side)}, so only the ${side === "BUYER" ? "buyers" : "sellers"} sign.`; }
-    else { side = "BOTH"; why = `${lead}, so buyers and sellers are both included.`; }
+    else { side = "BOTH"; by = "guess"; why = `${lead}, so buyers and sellers are both included.`; }
   }
 
   // How many on a signing side: the names typed on the form when there are any (Dan,
@@ -151,8 +163,37 @@ export function signerCounts({ deal, formNames, templates = [], labels = [], web
       : `no ${who}s named in WEBForms, so ${counts[role]}`);
   }
   if (notes.length) why += ` Numbers: ${notes.join("; ")}.`;
-  return { counts, why };
+  return { counts, why, by };
 }
+
+/** Where the signers can come from, for the panel's one Signers line (Dan's design,
+ *  2026-12-07): the suggestion signerCounts makes from everything, and each source alone —
+ *  the reZEN deal, WEBForms (the agent's side there and the names typed in it) and the form
+ *  (its lines or template blocks) — where it says anything. The panel shows the first one
+ *  that differs from the suggestion as one line, "WEBForms says 2 buyers. Use that instead",
+ *  and all of them under Change. → {pick: {counts, why, by}, others: [{by, counts}]} */
+export function signerSources({ deal, formNames, templates = [], labels = [], webforms = [], agentSide = null }) {
+  const pick = signerCounts({ deal, formNames, templates, labels, webforms, agentSide });
+  const others = [];
+  const add = (by, r) => { if (r) others.push({ by, counts: r.counts }); };
+  const named = webforms.some((w) => (w?.BUYER || 0) + (w?.SELLER || 0) > 0);
+  if (deal) add("deal", signerCounts({ deal, formNames: [], webforms: [], agentSide: null }));
+  if (agentSide || named) add("webforms", signerCounts({ deal: null, formNames: [], webforms, agentSide }));
+  if (templates.length || labels.some((l) => (l?.BUYER || 0) + (l?.SELLER || 0) > 0) || sideFromFormNames(formNames)) {
+    add("form", signerCounts({ deal: null, formNames, templates, labels, webforms: [], agentSide: null }));
+  }
+  // Only sources that would change the numbers, each different result once.
+  const seen = [pick.counts];
+  return { pick, others: others.filter((o) => !seen.some((c) => sameCounts(c, o.counts)) && seen.push(o.counts)) };
+}
+export const sameCounts = (a, b) => SIGNER_ROLES.every((r) => (a?.[r] || 0) === (b?.[r] || 0));
+/** "1 seller", "2 buyers and 1 seller", "nobody". */
+export function countWords(c) {
+  const w = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const parts = [c?.BUYER ? w(c.BUYER, "buyer") : "", c?.SELLER ? w(c.SELLER, "seller") : ""].filter(Boolean);
+  return parts.join(" and ") || "nobody";
+}
+export const SOURCE_NAME = { deal: "the reZEN deal", webforms: "WEBForms", form: "the form", guess: "a guess", own: "your numbers" };
 
 /** A usable email: something Real Signature will take. One bad email and Real refuses the
  *  whole draft ("defaults.signees[0].email: not a well-formed email address", 2026-10-14 —
