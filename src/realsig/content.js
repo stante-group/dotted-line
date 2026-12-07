@@ -277,8 +277,8 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
         pageCount: form.pageCount, signees, sender, emailSubject, notes,
         // (named by the form even in a packet of one, so the note says which form)
       });
-      // One signer per copy: this copy keeps only its own signer on that side. Their slot is
-      // filled even though the slots before it aren't on this copy, so it isn't an unfilled role.
+      // One signer per copy: this copy keeps only its own signer's blocks on that side; every
+      // signer stays on it, as the packet needs (onlySigner).
       const a = copyOf.get(i);
       let out = body;
       if (a) {
@@ -288,8 +288,7 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
           notes.push(`${String(form.name).replace(/\.pdf$/i, "")}: no ${a.side === "BUYER" ? "buyer" : "seller"} blocks were left for its signer. Place them in Real Signature.`);
         }
       }
-      const named = a && out.defaults.signees.some((s) => s.signeeType === a.side && s.signeeIndex === a.slot);
-      for (const r of lib.unfilledRoles(out)) if (!(named && r === a.side)) unfilled.add(r);
+      for (const r of lib.unfilledRoles(out)) unfilled.add(r);
       await timed("save", rs.putDraft(up.id, out));
     }
     // One form with a signer role nobody fills (no email for the buyer, say) goes in a packet
