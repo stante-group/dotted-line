@@ -206,7 +206,11 @@ flowchart TD
 When the same form is ticked more than once (by WEBForms' library code, else its name) and
 more than one person signs on that side, the panel offers **One signer per copy**: each
 copy gets only its own signer's blocks instead of every one's (`oneSignerPlan`, issue #9). A copy
-given to the wrong person is signed by the wrong person, so it never guesses. The panel
+given to the wrong person is signed by the wrong person, so it never guesses. Whose copy it
+is comes from its buyer or seller line in WEBForms; when those fields name nobody (a form
+whose fields Dotted Line doesn't read, like the Foreign Buyer Ban certificate), from the
+copy's own printed text, but only when it names exactly one of the side's signers, a
+different one on each copy. The panel
 lists who gets which copy before Finish draft; when the names don't settle it, the box is
 greyed out, the panel says why, and every copy keeps every signer, as without it.
 
