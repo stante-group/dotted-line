@@ -699,7 +699,7 @@ export function assignSlots(blocks) {
  *  label was recognised. AGENT is a placeholder for "the agent, whichever side": resolve it
  *  with forAgent() before applying.
  *  company: every client who signs is a company (companyClients). */
-export function autoLayout(pages, { company = false, customerSide = null } = {}) {
+export function autoLayout(pages, { company = false, customerSide = null, agentSigns = true } = {}) {
   const fieldDefinitions = [];
   const documentFieldValidations = [];
   const most = {};
@@ -752,7 +752,9 @@ export function autoLayout(pages, { company = false, customerSide = null } = {})
   // Customer lines given to the draft's signers (customerSide): the form's one "SIGNED AND
   // DATED" line stays the agent's, as without them (Dan, 2026-11-09), rather than moving to
   // the customer and leaving the agent's signature undated.
-  if (customerSide && sides.customer === null) {
+  // Only when the agent signs this document: otherwise the agent's lines come off, and the
+  // date with them, leaving the form undated; then it's the customer's (Dan, 2026-12-07).
+  if (customerSide && sides.customer === null && agentSigns) {
     const base = autoLayout(pages, { company }).layout?.fieldDefinitions || [];
     const at = (f) => `${f.fieldLocations[0].pageNum}:${f.fieldLocations[0].position.join(",")}`;
     const agentDates = new Map(base.filter((f) => /DATE/.test(f.type) && AGENT_TYPES.includes(f.signeeType)).map((f) => [at(f), f]));
