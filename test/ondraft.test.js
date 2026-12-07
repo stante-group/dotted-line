@@ -260,7 +260,7 @@ test("Auto place on a packet is summed up document by document", async () => {
   assert.equal(packetPlacedSummary(first).level, "ok");
   assert.match(packetPlacedSummary(first).text, /^Placed 14 blocks on 2 documents\. Land Title\.pdf has no signature lines/);
   assert.equal(packetPlacedSummary([{ name: "A.pdf", added: 0, skipped: 3 }, { name: "B.pdf", added: 0, skipped: 1 }]).text,
-    "Every block Dotted Line would place is already on this packet.");
+    "Every block Dotted Line would place is already on this packet. If you just removed blocks, press Save as Draft, then Auto place again.");
   assert.match(packetPlacedSummary([{ name: "A.pdf", added: 0, skipped: 0, outcome: null }]).text, /^A\.pdf: its signature lines are for signers who aren't on it/);
   // Lines left for the agent (a customer form naming no side): said per document, in amber.
   const left = packetPlacedSummary([{ name: "Customer Acknowledgement.pdf", added: 3, skipped: 0, note: "2 customer signature lines weren't placed: x." }]);
