@@ -1399,7 +1399,7 @@ async function prepareCheck(tab, ids, kind) {
 // After Auto place, Real Signature reloads to show the blocks and always reopens at its first
 // step: the step on screen lives only in its page, not in the address (checked in Real's own
 // code, 2026-12-07), and Dotted Line never presses Real's buttons. So say where they are.
-const UNSAVED = "If you just removed blocks, press Save as Draft, then Auto place again.";
+const REMOVED_BLOCKS = "If you just removed blocks, press Save as Draft, then Auto place again.";
 const REOPENS = "Real Signature reopens at its first step: press Next twice to see them on Prepare, and check every block before you send.";
 
 function maybeClose(event, tab, extra = {}) {
@@ -1517,7 +1517,7 @@ async function placeDraft(tab, id, side = null) {
       say(NO_BLOCKS[r.outcome] || (r.skipped
         // Read from the saved draft: blocks deleted on Prepare but not saved are still there
         // (Dan's test, 2026-12-07), and a reload would lose those unsaved changes anyway.
-        ? `Every block Dotted Line would place is already on this document. ${UNSAVED}`
+        ? `Every block Dotted Line would place is already on this document. ${REMOVED_BLOCKS}`
         : "This form's signature lines are all for signers who aren't on this document. Check Edit details."), "warn");
       $("dr-go").disabled = false;
     }
