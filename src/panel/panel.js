@@ -1520,12 +1520,7 @@ async function onStep(msg, tabId) {
 
 /** A form whose signature line says only "client", on a draft with buyers and sellers:
  *  the agent says whose it is, never a guess (placeOnDraft's needSide). */
-function askSide(counts, go, kind = "client") {
-  // A customer form is one side's: the buyer or the seller is the customer (2026-12-07).
-  $("dr-ask-q").textContent = kind === "customer" ? "Who is the customer?" : "Who signs as the client?";
-  $("dr-ask-why").textContent = kind === "customer"
-    ? "This form's signature lines are for a customer, the buyer or the seller, and this document has both."
-    : "This form has a client signature line, and this document has both buyers and sellers.";
+function askSide(counts, go) {
   $("dr-status").className = "note";
   $("dr-status").textContent = "";
   $("dr-form").hidden = true;
@@ -1549,7 +1544,7 @@ async function placeDraft(tab, id, side = null) {
   try {
     const r = await send(tab.id, { type: "rs:place-draft", id, side });
     if (r?.error) throw new Error(r.error);
-    if (r.needSide) { askSide(r.counts, (s) => placeDraft(tab, id, s), r.kind); return; }
+    if (r.needSide) { askSide(r.counts, (s) => placeDraft(tab, id, s)); return; }
     $("dr-status").className = "note";
     $("dr-status").textContent = "";
     chrome.runtime.sendMessage({ type: "report:placed", outcome: r.added ? null : r.outcome, added: r.added }).catch(() => {});
@@ -1666,7 +1661,7 @@ async function placePacket(tab, ids, side = null, names = []) {
       // One answer covers the whole packet: the rerun skips blocks already placed.
       if (r.needSide) {
         if (added) await chrome.tabs.reload(tab.id);
-        askSide(r.counts, (s) => placePacket(tab, ids, s, names), r.kind);
+        askSide(r.counts, (s) => placePacket(tab, ids, s, names));
         return;
       }
       added += r.added;
