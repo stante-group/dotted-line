@@ -179,8 +179,9 @@ export function packetPlacedSummary(results) {
   // Lines a document had that nobody could be given (a customer form naming no side).
   const notes = results.filter((r) => r.note).map((r) => `${r.name}: ${r.note}`);
   for (const r of none) {
-    parts.push(r.outcome ? `${r.name} ${WHY_NONE[r.outcome] || "got no blocks"}: place its blocks in Real Signature if it needs any.`
-      : `${r.name}: its signature lines are for signers who aren't on it. Check Edit details.`);
+    if (r.outcome) parts.push(`${r.name} ${WHY_NONE[r.outcome] || "got no blocks"}: place its blocks in Real Signature if it needs any.`);
+    // Its lines left for the agent say why already (its note, below).
+    else if (!r.note) parts.push(`${r.name}: its signature lines are for signers who aren't on it. Check Edit details.`);
   }
   parts.push(...notes);
   // Each thing to read in its own box (Dan's test J7, 2026-12-07: "already there" and the
