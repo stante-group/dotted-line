@@ -719,8 +719,12 @@ document.addEventListener("click", (e) => {
 // notice says what's happening; it goes once the side panel shows, or the draft opens.
 // Shadow DOM, so Real's styles and ours never mix; text only, never Real's look.
 let notice = null;
+// The notice and the icon's amber dot both mean "open the panel"; with the panel open on
+// this tab it says everything itself, so the page shows no notice (Dan, 2026-12-07). The
+// panel says when it opens and closes (rs:panel-open / rs:panel-closed).
+let panelOpen = false;
 function showNotice(p) {
-  if (!p || p.hide) { notice?.remove(); notice = null; return; }
+  if (!p || p.hide || panelOpen) { notice?.remove(); notice = null; return; }
   if (!notice) {
     notice = document.createElement("div");
     const root = notice.attachShadow({ mode: "closed" });
@@ -746,6 +750,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   // Notices about this tab's hand-off: no reply needed.
   if (msg?.type === "rs:handoff") { showNotice(msg); return false; }
   if (msg?.type === "rs:notice-hide") { showNotice(null); return false; }
+  if (msg?.type === "rs:panel-open") { panelOpen = true; showNotice(null); return false; }
+  if (msg?.type === "rs:panel-closed") {
+    panelOpen = false;
+    // Forms still waiting: the notice comes back, with the dot.
+    chrome.runtime.sendMessage({ type: "job:status" }).then(showNotice, () => {});
+    return false;
+  }
   const run = {
     "rs:open-acting": openActing,
     "rs:context": summary,
