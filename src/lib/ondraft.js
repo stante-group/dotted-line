@@ -183,7 +183,12 @@ export function packetPlacedSummary(results) {
       : `${r.name}: its signature lines are for signers who aren't on it. Check Edit details.`);
   }
   parts.push(...notes);
-  return { text: parts.join(" "), level: added && !notes.length ? "ok" : "warn" };
+  // Each thing to read in its own box (Dan's test J7, 2026-12-07: "already there" and the
+  // customer lines ran together as one warning): what was placed, then each problem.
+  const items = [];
+  if (added) items.push({ text: parts[0], level: "ok" });
+  for (const t of parts.slice(added ? 1 : 0)) items.push({ text: t, level: "warn" });
+  return { text: parts.join(" "), level: added && !notes.length ? "ok" : "warn", items };
 }
 
 /** A packet's documents on different reZEN deals (Dan, 2026-10-31: a lease document made

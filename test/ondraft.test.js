@@ -254,8 +254,11 @@ test("Auto place on a packet is summed up document by document", async () => {
   // Dan's packet, placed twice: three documents already full, one with no signature lines
   const again = [{ name: "Land Title.pdf", added: 0, skipped: 0, outcome: "no-labels" },
     { name: "Addendum.pdf", added: 0, skipped: 1 }, { name: "Remuneration.pdf", added: 0, skipped: 2 }, { name: "Contract.pdf", added: 0, skipped: 13 }];
-  assert.deepEqual(packetPlacedSummary(again), { level: "warn",
-    text: "3 documents already have every block Dotted Line would place. Land Title.pdf has no signature lines Dotted Line knows: place its blocks in Real Signature if it needs any." });
+  const a = packetPlacedSummary(again);
+  assert.equal(a.level, "warn");
+  assert.equal(a.text, "3 documents already have every block Dotted Line would place. Land Title.pdf has no signature lines Dotted Line knows: place its blocks in Real Signature if it needs any.");
+  // One box each (Dan's test J7, 2026-12-07).
+  assert.deepEqual(a.items.map((i) => i.level), ["warn", "warn"]);
   const first = [{ name: "Land Title.pdf", added: 0, skipped: 0, outcome: "no-labels" }, { name: "Contract.pdf", added: 13, skipped: 0 }, { name: "Addendum.pdf", added: 1, skipped: 0 }];
   assert.equal(packetPlacedSummary(first).level, "ok");
   assert.match(packetPlacedSummary(first).text, /^Placed 14 blocks on 2 documents\. Land Title\.pdf has no signature lines/);
@@ -266,6 +269,7 @@ test("Auto place on a packet is summed up document by document", async () => {
   const left = packetPlacedSummary([{ name: "Customer Acknowledgement.pdf", added: 3, skipped: 0, note: "2 customer signature lines weren't placed: x." }]);
   assert.equal(left.level, "warn");
   assert.match(left.text, /^Placed 3 blocks on 1 document\. Customer Acknowledgement\.pdf: 2 customer signature lines weren't placed/);
+  assert.deepEqual(left.items.map((i) => [i.level, i.text.slice(0, 20)]), [["ok", "Placed 3 blocks on 1"], ["warn", "Customer Acknowledge"]]);
 });
 
 test("a packet with documents on different reZEN deals is said, by name", async () => {
