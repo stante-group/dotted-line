@@ -70,7 +70,6 @@ export function stepFromPage({ url = "", marked = [], buttons = [] } = {}) {
  *  left and right panels can't be closed and the document gets little room, so once the
  *  panel has done its part it gets out of the way. The toolbar icon always brings it back,
  *  so only something that HAPPENED while the panel was open closes it, never opening it:
- *    - "placed": Auto place added blocks;
  *    - "step" to Prepare, when every block Dotted Line would place is already there;
  *    - "step" to Review, when the check found nothing missing.
  *  It stays open whenever there is something to read: a note (lines left for the agent, as
@@ -83,7 +82,11 @@ export function shouldClose(s = {}) {
   // Only the screens of a document's own steps: Set up ("rs") is a choice waiting, the
   // one-click summary ("made") is there to be read, and the rest aren't on a document.
   if (s.screen !== "dr" && s.screen !== "rv") return false;
-  if (s.event === "placed") return (s.added || 0) > 0;
+  // Not after Auto place: Real Signature reloads to show the blocks and reopens at its first
+  // step (which step is on screen lives only in its page, never in the address), so the
+  // panel stays to say "press Next twice", and closes when the agent reaches Prepare with
+  // every block there (Dan's test J1, 2026-12-07).
+  if (s.event === "placed") return false;
   if (s.event !== "step") return false;
   if (s.step === "review") return s.review?.ready === true;
   if (s.step === "prepare") return s.prepare?.full === true;

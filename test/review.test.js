@@ -154,8 +154,9 @@ test("the step from the page: aria-current first, then a class, then a Send butt
 
 const base = { screen: "dr", popup: false, busy: false, error: false, note: false, review: null, prepare: null };
 
-test("closes after Auto place adds blocks, unless there's a note to read", () => {
-  assert.equal(shouldClose({ ...base, event: "placed", added: 3 }), true);
+test("stays open after Auto place (Real reopens at its first step), and never closes over a note", () => {
+  // Real reopens at Transaction after the reload, so the panel stays to say so (J1, 2026-12-07).
+  assert.equal(shouldClose({ ...base, event: "placed", added: 3 }), false, "stays: Real reopens at its first step");
   assert.equal(shouldClose({ ...base, event: "placed", added: 0 }), false, "nothing placed: the panel says why");
   assert.equal(shouldClose({ ...base, event: "placed", added: 3, note: true }), false, "lines left for the agent");
   assert.equal(shouldClose({ ...base, event: "placed", added: 3, error: true }), false);

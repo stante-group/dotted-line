@@ -42,9 +42,10 @@ Dotted Line by itself a few hours after a version is published.
 - **If the panel is shut and something's missing on Review, the icon gets its amber dot.**
   Point at the icon to see how many things, click it to see them.
 - **The side panel gets out of the way on Prepare.** Real Signature's own panels can't be
-  closed there, so Dotted Line closes itself once it's done: after Auto place adds blocks,
-  when you reach Prepare and every block is already on the document, and when you reach
-  Review and nothing is missing. It stays open when there's something to read: lines left
+  closed there, so Dotted Line closes itself once it's done: when you reach Prepare and
+  every block is already on the document, and when you reach Review and nothing is missing.
+  After Auto place it stays open to say where the blocks are: Real Signature reloads to show
+  them and reopens at its first step, so press Next twice to reach Prepare. It stays open when there's something to read: lines left
   for you to place, a warning, an error, or what's missing on Review. Click the Dotted Line
   icon to bring it back at any time; it never closes on its own when you've just opened it.
 - **Error reports, if you've said yes, now cover the check too:** when it can't read the
