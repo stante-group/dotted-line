@@ -1396,6 +1396,11 @@ async function prepareCheck(tab, ids, kind) {
  *  says why; anything that changed meanwhile (another tab, an error, a warning, work under
  *  way) keeps it open. sidePanel.close() is newer Chrome (141+); window.close() closes a
  *  side panel on older ones, as after Finish draft. The toolbar icon always brings it back. */
+// After Auto place, Real Signature reloads to show the blocks and always reopens at its first
+// step: the step on screen lives only in its page, not in the address (checked in Real's own
+// code, 2026-12-07), and Dotted Line never presses Real's buttons. So say where they are.
+const REOPENS = "Real Signature reopens at its first step: press Next twice to see them on Prepare, and check every block before you send.";
+
 function maybeClose(event, tab, extra = {}) {
   const state = { event, step: stepNow.step, screen: screenNow(), popup: POPUP, busy: drBusy || wfBusy,
     error: !!$("msg").querySelector(".err"), note: drawn.note || !!$("msg").querySelector(".warn") || !$("dr-ask").hidden,
@@ -1500,7 +1505,7 @@ async function placeDraft(tab, id, side = null) {
     $("dr-status").textContent = "";
     chrome.runtime.sendMessage({ type: "report:placed", outcome: r.added ? null : r.outcome, added: r.added }).catch(() => {});
     if (r.added) {
-      say(`Placed ${r.added} block${r.added > 1 ? "s" : ""}. Real Signature reloads to show them: check every block on Prepare before you send.${r.note ? ` ${r.note}` : ""}`, r.note ? "warn" : "ok");
+      say(`Placed ${r.added} block${r.added > 1 ? "s" : ""}. ${REOPENS}${r.note ? ` ${r.note}` : ""}`, r.note ? "warn" : "ok");
       // Real's editor holds the draft as it loaded it; a reload shows the new blocks, and
       // stops its next save from writing back the draft without them.
       await chrome.tabs.reload(tab.id);
@@ -1617,7 +1622,7 @@ async function placePacket(tab, ids, side = null, names = []) {
     chrome.runtime.sendMessage({ type: "report:placed", outcome: added ? null : outcome, added }).catch(() => {});
     const sum = packetPlacedSummary(results);
     if (added) {
-      say(`${sum.text} Real Signature reloads to show them: check every block on Prepare before you send.`, sum.level);
+      say(`${sum.text} ${REOPENS}`, sum.level);
       await chrome.tabs.reload(tab.id);
       maybeClose("placed", tab, { added, note: sum.level !== "ok", busy: false });
     } else {
