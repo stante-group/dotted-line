@@ -523,8 +523,12 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   // they are when they're all buyers or all sellers (Dan's test J7, 2026-12-07). Both sides
   // there, or none: left for the agent, as before.
   const c = lib.draftSigners(draft).counts;
-  const customerSide = c.BUYER > 0 && !(c.SELLER > 0) ? "BUYER" : c.SELLER > 0 && !(c.BUYER > 0) ? "SELLER" : null;
+  // Both sides there: the agent says whose customer lines they are ("Who signs…", the same
+  // question as for client lines), since a customer form is one side's (Dan, 2026-12-07).
+  const both = c.BUYER > 0 && c.SELLER > 0;
+  const customerSide = c.BUYER > 0 && !(c.SELLER > 0) ? "BUYER" : c.SELLER > 0 && !(c.BUYER > 0) ? "SELLER" : both ? side : null;
   const read = pages ? lib.autoLayout(pages, { company, customerSide }) : null;
+  if (both && !side && read?.left?.customer > 0) return { needSide: true, counts: c, kind: "customer" };
   const found = read?.layout || null;
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };
