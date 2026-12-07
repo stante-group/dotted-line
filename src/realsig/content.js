@@ -524,7 +524,8 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   // there, or none: left for the agent, as before.
   const c = lib.draftSigners(draft).counts;
   const customerSide = c.BUYER > 0 && !(c.SELLER > 0) ? "BUYER" : c.SELLER > 0 && !(c.BUYER > 0) ? "SELLER" : null;
-  const read = pages ? lib.autoLayout(pages, { company, customerSide }) : null;
+  // The form's one date line is the agent's only when the agent is a signer here.
+  const read = pages ? lib.autoLayout(pages, { company, customerSide, agentSigns: !!lib.draftSigners(draft).agentRole }) : null;
   const found = read?.layout || null;
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };

@@ -779,4 +779,8 @@ test("customer lines go to the draft's one side; the date stays the agent's", ()
   assert.deepEqual(sigs, ["AGENT1", "BUYER1", "BUYER2"]);
   const dates = buyers.layout.fieldDefinitions.filter((f) => /DATE/.test(f.type)).map((f) => f.signeeType);
   assert.ok(dates.every((t) => t === "AGENT"), `dates: ${dates}`);
+  // The agent not signing this document (no agent in Edit details): the date is the customer's,
+  // or the form had none at all (Dan, 2026-12-07).
+  const noAgent = autoLayout([p], { customerSide: "BUYER", agentSigns: false });
+  assert.deepEqual(noAgent.layout.fieldDefinitions.filter((f) => /DATE/.test(f.type)).map((f) => `${f.signeeType}${f.signeeIndex + 1}`), ["BUYER1"]);
 });
