@@ -118,6 +118,14 @@ export function oneSignerPlan({ forms, people = [], counts = {} }) {
     if (fromText && fromText.every((s) => s >= 0) && new Set(fromText).size === g.length) {
       g.forEach((i, k) => mine.push({ form: i, slot: fromText[k], line: null, name: personName(onSide[fromText[k]]) }));
       by = by === "order" ? "mixed" : "form";
+    } else if (fromText && fromText.some((s) => s >= 0)) {
+      // Some copy's printed text names one of them, but the copies don't name one different
+      // signer each: going in order could hand that copy to someone else (Dan's test G3,
+      // 2026-12-07: the same buyer printed on both copies still went out one each).
+      const k = fromText.some((s, j) => s >= 0 && fromText.indexOf(s) !== j)
+        ? `Two copies of ${name} name ${personName(onSide[fromText.find((s, j) => s >= 0 && fromText.indexOf(s) !== j)])}.`
+        : `Not every copy of ${name} names one of the ${word(side, 2)} on its own.`;
+      return refuse(side, `${k} Every copy gets every ${word(side)}.`);
     } else if (read.every((r) => r === 0)) {
       // Nothing typed on any copy: in order, which needs exactly as many copies as signers
       // — with fewer, someone would go without a copy and nothing says who.

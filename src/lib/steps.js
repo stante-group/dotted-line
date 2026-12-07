@@ -7,9 +7,9 @@
 // whatever the content script can see without touching it. Three signals, strongest first:
 //   1. the address, in case Real does put the step in it (a path end, ?step=, #review) —
 //      never seen yet, and cheap to honour if it ever appears;
-//   2. Real's own step bar: the label it marks as current (aria-current, or a class such
-//      as "active" / "Mui-active" / "current" / "selected" on an element whose own text
-//      is a step's name);
+//   2. Real's own step bar: the step whose dot is the "current" one (the bar marks the
+//      step only by the dot it draws, seen in Real's code 2026-12-07), else a label marked
+//      as current (aria-current, or a class such as "active" / "current" / "selected");
 //   3. a button that says only Send (or Send Document / Send Packet): Review is the one
 //      step with one. Read, never pressed — Dotted Line never sends.
 // No signal → null: the panel then does what it did before 0.4.0, and nothing closes.
@@ -52,9 +52,16 @@ export function stepFromUrl(url) {
  *  elements the page marks as current (strong: by aria-current, not only by a class),
  *  buttons the texts of visible buttons. → {step, by} (by: "url" | "marker" | "send") or
  *  {step: null, by: null}. */
-export function stepFromPage({ url = "", marked = [], buttons = [] } = {}) {
+export function stepFromPage({ url = "", marked = [], buttons = [], bar = [] } = {}) {
   const fromUrl = stepFromUrl(url);
   if (fromUrl) return { step: fromUrl, by: "url" };
+  // Real's step bar: [{text, state: "done" | "current" | "todo"}], read from its dots. Only a
+  // bar that names at least three of Real's steps counts, and only its current one.
+  const steps = bar.map((b) => ({ step: stepName(b?.text), state: b?.state })).filter((b) => b.step);
+  if (steps.length >= 3) {
+    const cur = steps.find((b) => b.state === "current");
+    if (cur) return { step: cur.step, by: "bar" };
+  }
   const named = marked.map((m) => ({ step: stepName(m?.text), strong: !!m?.strong })).filter((m) => m.step);
   // aria-current is what a step bar is meant to use; a class is a guess about its styling,
   // so it only counts when nothing says aria-current.

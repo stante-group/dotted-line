@@ -599,7 +599,21 @@ function stepSnapshot() {
     const t = (b.textContent || "").trim();
     if (t && t.length <= 40 && shown(b)) buttons.push(t);
   }
-  return { url: location.href, marked, buttons };
+  // Real's own step bar (checked in its code, 2026-12-07): an <ol> of steps, each label a
+  // <p>, the current one marked only by a ringed dot (.bg-step-progress holding a white
+  // ring), done ones by a filled dot with a tick, the rest grey. No aria-current, no
+  // "active" class, which is why the marks above never found it and the panel couldn't
+  // tell the step (no-step reports, Dan's J1/J3). Read only: texts and which dot.
+  const bar = [];
+  for (const li of document.querySelectorAll("ol > li")) {
+    if (bar.length >= 12) break;
+    const label = li.querySelector("p");
+    const text = (label?.textContent || "").trim();
+    if (!text || text.length > 30) continue;
+    const dot = li.querySelector(".bg-step-progress");
+    bar.push({ text, state: !dot ? "todo" : dot.querySelector(".bg-white") ? "current" : "done" });
+  }
+  return { url: location.href, marked, buttons, bar };
 }
 
 const where = { key: null, kind: null, id: null, step: null, check: null, error: null, since: 0, quiet: false };

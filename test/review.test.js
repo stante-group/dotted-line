@@ -208,3 +208,16 @@ test("the dry run Auto place uses on Prepare saves nothing", () => {
   const src = readFileSync(new URL("../src/realsig/content.js", import.meta.url), "utf8");
   assert.match(src, /if \(added && !dryRun\) await rs\.putDraft\(id, body\);/);
 });
+
+// Real's step bar as its code draws it (2026-12-07): labels in an <ol>, the current step
+// marked only by its dot. The old marks (aria-current, "active") never matched, so every
+// step read as none (Dan's J1/J3, no-step reports).
+test("Real's step bar: the step with the current dot", () => {
+  const bar = (i) => ["Transaction", "Edit Details", "Prepare", "Review"].map((text, k) => ({ text, state: k < i ? "done" : k === i ? "current" : "todo" }));
+  assert.deepEqual(stepFromPage({ url: RS, bar: bar(0) }), { step: "transaction", by: "bar" });
+  assert.equal(stepFromPage({ url: RS, bar: bar(1) }).step, "edit-details");
+  assert.equal(stepFromPage({ url: RS, bar: bar(2) }).step, "prepare");
+  assert.equal(stepFromPage({ url: RS, bar: bar(3) }).step, "review");
+  // Some other list on the page isn't a step bar.
+  assert.deepEqual(stepFromPage({ url: RS, bar: [{ text: "Home", state: "current" }, { text: "Draft", state: "todo" }] }), { step: null, by: null });
+});

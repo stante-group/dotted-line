@@ -5,6 +5,9 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **Dotted Line now knows which of Real Signature's steps you're on.** It reads the dot
+  Real's step bar draws for the current step. Before, it couldn't tell, so the panel didn't
+  close by itself and Check before you send didn't run on Review.
 - **No "already has signers" error on an upload you've moved on with.** If you added
   signers in Real Signature after the panel first showed the document, the panel now reads
   it again and offers Auto place, instead of the setup that no longer fits.

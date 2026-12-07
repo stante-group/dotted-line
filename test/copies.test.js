@@ -78,9 +78,15 @@ test("copies whose fields name nobody: each copy's printed name says whose it is
   assert.ok(oneSignerDefault(plan), "on: the copies themselves say who");
   // Both names on one copy, the same name on both, or a surname alone: not one clear name
   // per copy, so the text is ignored and the copies go in order, unticked, as before.
-  for (const [a, b] of [["Riley Sample and Jordan Sample", "Riley Sample"], ["Riley Sample", "Riley Sample"], ["Mr. Sample", "Riley Sample"]]) {
+  // Nobody named on either: in order, unticked, as before.
+  const none = oneSignerPlan({ forms: [copy({}, { textLines: text("Mr. Sample") }), copy({}, { textLines: text("the Purchaser") })], people: buyers, counts: BUYERS });
+  assert.equal(none.by, "order");
+  // Dan's test G3: a printed name that doesn't settle it refuses, rather than going in order
+  // and handing a copy that names one buyer to the other.
+  for (const [a, b, why] of [["Riley Sample", "Riley Sample", /Two copies of Sample Disclosure name Riley Sample/],
+    ["Riley Sample and Jordan Sample", "Riley Sample", /Not every copy/], ["Mr. Sample", "Riley Sample", /Not every copy/]]) {
     const p = oneSignerPlan({ forms: [copy({}, { textLines: text(a) }), copy({}, { textLines: text(b) })], people: buyers, counts: BUYERS });
-    assert.equal(p.by, "order", `${a} / ${b}`);
+    assert.match(p.refused || "", why, `${a} / ${b}`);
     assert.equal(oneSignerDefault(p), false);
   }
 });
