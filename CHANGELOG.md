@@ -7,8 +7,8 @@ Dotted Line by itself a few hours after a version is published.
 
 - **Customer lines go to the signers you've added.** On a customer form that doesn't say
   which side the customer is on, Auto place on Prepare now gives the customer lines to the
-  buyers or sellers you set in Edit details, when they're all on one side; with both, the
-  panel asks who the customer is. Your date line stays yours.
+  buyers or sellers you set in Edit details, when they're all on one side. Your date line
+  stays yours.
 - **A cleaner Set up screen.** Signers is one line that says where the numbers came from
   ("1 seller · from the form"), with Change to set them yourself. When the deal, WEBForms
   and the form disagree, one line says so with "Use that instead". Notes about the deal moved
