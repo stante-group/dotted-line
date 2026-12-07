@@ -1705,6 +1705,11 @@ async function refresh({ where: told = null } = {}) {
         return;
       }
       if (isRs(tab?.url)) {
+        // Open here: the page's "click the icon" notice has nothing left to say.
+        // Moved to another tab: the one before has no panel now.
+        if (panelTab != null && panelTab !== tab.id) chrome.tabs.sendMessage(panelTab, { type: "rs:panel-closed" }).catch(() => {});
+        panelTab = tab.id;
+        chrome.tabs.sendMessage(tab.id, { type: "rs:panel-open" }).catch(() => {});
         // The document or packet open in this tab is what the panel shows, always (Dan,
         // 2026-10-31): a WEBForms hand-off tied to the tab put its own forms up over an
         // uploaded packet. A hand-off shows on the pages it opens on, never over a draft.
@@ -1766,6 +1771,11 @@ chrome.tabs.onUpdated.addListener(async (id, info) => {
   // Dropping a PDF in moves Real from Sent to its Drafts list the same way, and opening a
   // draft too: those address changes redraw, so the new upload or the draft shows.
   if (info.status === "complete" || (info.url && (!$("made").hidden || HOME_URL.test(info.url) || draftIdOf(info.url) || packetIdOf(info.url)))) refresh();
+});
+// Closed: tell the Real Signature tab, so a notice for forms still waiting can come back.
+let panelTab = null;
+addEventListener("pagehide", () => {
+  if (panelTab != null) chrome.tabs.sendMessage(panelTab, { type: "rs:panel-closed" }).catch(() => {});
 });
 syncTips();
 refresh();
