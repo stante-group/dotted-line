@@ -14,7 +14,7 @@ import { unzip } from "./lib/unzip.js";
 import { isPdf, hasAcroForm, countPages, fromBase64, toBase64 } from "./lib/pdf.js";
 import { pairEntries, zipBatches } from "./lib/webforms-api.js";
 import { readPdfText } from "./lib/pdftext.js";
-import { autoLayout, placedSummary, placeOutcome } from "./lib/autoplace.js";
+import { autoLayout, placedSummary, placeOutcome, toLines } from "./lib/autoplace.js";
 import { errorReport, labelsReport, okReport, quietReport, sanitizeReport, tallyOk, tallyDue, contextFromDraft, draftContext, chromeMajor, REPORT_URL, REPORTS_ON, sameFailure } from "./lib/report.js";
 import { WHATS_NEW } from "./whats-new.js";
 import { WHATS_NEW_KEY, unseenAfterInstall } from "./lib/whats-new-note.js";
@@ -550,6 +550,10 @@ async function startJob({ wfTabId, wfForms, meta, background, auto, rsTabId = nu
     // outcome: why it would get no blocks, for a report if it's placed this way (recordLabels).
     for (const f of forms) {
       f.placed = await readPdfText(fromBase64(f.pdfBase64)).then((pages) => {
+        // The printed lines, for "One signer per copy" to find whose copy it is when the
+        // names aren't in fields it reads (copies.js). They stay in this browser, in the
+        // hand-off, and go with it; capped, since only a name line is ever wanted.
+        f.textLines = pages.flatMap((pg) => toLines(pg.items).map((l) => l.text)).slice(0, 600);
         const s = placedSummary(autoLayout(pages).layout);
         return { ...s, outcome: placeOutcome({ pages, blocks: s.blocks }) };
       }, (error) => ({ blocks: 0, agent: false, outcome: placeOutcome({ error }) }));

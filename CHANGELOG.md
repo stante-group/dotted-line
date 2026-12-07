@@ -25,7 +25,7 @@ Dotted Line by itself a few hours after a version is published.
   the extra one's blocks from each copy by hand. Now the panel offers "One signer per copy"
   and lists who gets which copy before you finish: both buyers stay on the packet, and each
   copy has only its own buyer's blocks. Each copy's buyer or seller line in
-  WEBForms says whose it is; when the names don't match the deal, nothing is split and
+  WEBForms, or the name printed on the copy, says whose it is; when the names don't match the deal, nothing is split and
   the panel says why. Your agent role stays on every copy. One click stops for you to
   check whenever this would apply.
 - **Two copies naming two different buyers now count as two buyers.** When only the forms

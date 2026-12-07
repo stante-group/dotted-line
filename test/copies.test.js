@@ -67,6 +67,24 @@ test("copies naming nobody go in order, and that is never the default", () => {
   assert.match(short.refused, /2 copies of Sample Disclosure and 3 buyers/);
 });
 
+// Dan's test G1 (2026-12-07): the Foreign Buyer Ban certificate names its purchaser where
+// the AREA contracts' fields don't reach, so the copies looked unnamed and went in order,
+// unticked. Each copy's printed text names its purchaser, and that is read instead.
+test("copies whose fields name nobody: each copy's printed name says whose it is", () => {
+  const text = (who) => ["CERTIFICATE AND CONSENT OF PURCHASER", `I, ${who}, certify that`, "Signature of Purchaser"];
+  const plan = oneSignerPlan({ forms: [copy({}, { textLines: text("Riley Sample") }), copy({}, { textLines: text("SAMPLE, JORDAN") })], people: buyers, counts: BUYERS });
+  assert.equal(plan.by, "form");
+  assert.deepEqual(plan.copies.map((c) => [c.form, c.slot, c.name]), [[0, 1, "Riley Sample"], [1, 0, "Jordan Sample"]]);
+  assert.ok(oneSignerDefault(plan), "on: the copies themselves say who");
+  // Both names on one copy, the same name on both, or a surname alone: not one clear name
+  // per copy, so the text is ignored and the copies go in order, unticked, as before.
+  for (const [a, b] of [["Riley Sample and Jordan Sample", "Riley Sample"], ["Riley Sample", "Riley Sample"], ["Mr. Sample", "Riley Sample"]]) {
+    const p = oneSignerPlan({ forms: [copy({}, { textLines: text(a) }), copy({}, { textLines: text(b) })], people: buyers, counts: BUYERS });
+    assert.equal(p.by, "order", `${a} / ${b}`);
+    assert.equal(oneSignerDefault(p), false);
+  }
+});
+
 test("refuses rather than guesses when the names don't settle it", () => {
   const plan = (forms, people = buyers, counts = BUYERS) => oneSignerPlan({ forms, people, counts });
   const no = (p, re) => { assert.ok(p.offer); assert.deepEqual(p.copies, []); assert.match(p.refused, re); assert.equal(oneSignerDefault(p), false); };

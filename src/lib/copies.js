@@ -105,7 +105,20 @@ export function oneSignerPlan({ forms, people = [], counts = {} }) {
     const named = g.map((i) => forms[i].names?.[side] || []);
     const read = g.map((i, k) => Math.max(forms[i].parties?.[side] || 0, named[k].length ? 1 : 0));
     const mine = [];
-    if (read.every((r) => r === 0)) {
+    // Nothing typed in the fields Dotted Line reads, but each copy's own printed text names
+    // exactly one of the side's signers, a different one on each (the Foreign Buyer Ban
+    // certificate names its purchaser where the AREA contracts' fields don't reach; Dan's
+    // test G1, 2026-12-07). Anything less than one clear name per copy is ignored, never
+    // guessed from: the copies then go in order, as before.
+    const fromText = read.every((r) => r === 0) ? g.map((i) => {
+      const lines = forms[i].textLines || [];
+      const who = onSide.map((p, slot) => (lines.some((l) => namesPerson(l, p)) ? slot : -1)).filter((s) => s >= 0);
+      return who.length === 1 ? who[0] : -1;
+    }) : null;
+    if (fromText && fromText.every((s) => s >= 0) && new Set(fromText).size === g.length) {
+      g.forEach((i, k) => mine.push({ form: i, slot: fromText[k], line: null, name: personName(onSide[fromText[k]]) }));
+      by = by === "order" ? "mixed" : "form";
+    } else if (read.every((r) => r === 0)) {
       // Nothing typed on any copy: in order, which needs exactly as many copies as signers
       // — with fewer, someone would go without a copy and nothing says who.
       if (g.length !== n) {
