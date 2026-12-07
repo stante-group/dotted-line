@@ -5,6 +5,10 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **Customer lines go to the signers you've added.** On a customer form that doesn't say
+  which side the customer is on, Auto place on Prepare now gives the customer lines to the
+  buyers or sellers you set in Edit details, when they're all on one side. Your date line
+  stays yours.
 - **A cleaner Set up screen.** Signers is one line that says where the numbers came from
   ("1 seller · from the form"), with Change to set them yourself. When the deal, WEBForms
   and the form disagree, one line says so with "Use that instead". Notes about the deal moved
@@ -53,7 +57,8 @@ Dotted Line by itself a few hours after a version is published.
   Point at the icon to see how many things, click it to see them.
 - **The side panel gets out of the way on Prepare.** Real Signature's own panels can't be
   closed there, so Dotted Line closes itself once it's done: when you reach Prepare and
-  every block is already on the document, and when you reach Review and nothing is missing.
+  every block is already on the document, and when you press Preview to reach Review and
+  nothing is missing.
   After Auto place it stays open to say where the blocks are: Real Signature reloads to show
   them and reopens at its first step, so press Next twice to reach Prepare. It stays open when there's something to read: lines left
   for you to place, a warning, an error, or what's missing on Review. Click the Dotted Line

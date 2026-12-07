@@ -1430,7 +1430,7 @@ async function prepareCheck(tab, ids, kind) {
   drawn.prepare = { full };
   if (full) {
     $("dr-status").className = "ok";
-    $("dr-status").textContent = `Every block Dotted Line would place is already on this ${kind}. Check them, then press Next.`;
+    $("dr-status").textContent = `Every block Dotted Line would place is already on this ${kind}. Check them, then press Preview to review it before you send.`;
   }
   return full;
 }
