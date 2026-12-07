@@ -6,7 +6,7 @@ import { confidentDeal, usableTemplates, dealGroups, scoresFromText } from "../l
 import { sendToTab } from "../messaging.js";
 import { suggestTemplate, rememberKey, normalizeName, rememberEntry, pruneRemembered, signingSide, sideMismatch, LABELS, LABELS_NAME } from "../lib/match.js";
 import { titleFor, subjectFor, draftTitleValues, draftTitle, draftSubject, formNameFromFile, DEFAULT_SETTINGS } from "../lib/pattern.js";
-import { signerCounts, signersWithoutEmail, signeesFromDeal, agentRoleFor, agentPeople, cleanSubject, subjectTooLong, SUBJECT_MAX, countDisagreements } from "../lib/draft.js";
+import { signerSources, countWords, sameCounts, SOURCE_NAME, signerCounts, signersWithoutEmail, signeesFromDeal, agentRoleFor, agentPeople, cleanSubject, subjectTooLong, SUBJECT_MAX, countDisagreements } from "../lib/draft.js";
 import { actingNotes } from "../lib/actor.js";
 import { oneSignerPlan, oneSignerDefault, planLines, namedAcrossCopies } from "../lib/copies.js";
 import { packetPlacedSummary, packetDeals, mixedDealsWarning, straySignersWarning, homeList } from "../lib/ondraft.js";
@@ -474,7 +474,7 @@ async function showRealsig(tab, job) {
   $("rs-agent-pick").replaceChildren(); // a fresh hand-off starts from the remembered mode
   // The second step of the same draft, not a new one: say so, so "Finish draft" reads as
   // the end of what "Prepare in Real Signature" started (Dan, 2026-10-15).
-  $("rs-status").textContent = "Almost done — check the choices below.";
+  $("rs-status").textContent = ""; // the choices say it (2026-12-07: less on the screen)
   $("rs-title").value = job.title;
   // A packet of uploads keeps the name it was given when its documents were combined:
   // Real names it there, and Dotted Line only sets up its documents.
@@ -611,7 +611,8 @@ function renderTemplates(side) {
           : v === "auto" ? (s.labels ? "" : s.remembered ? `Auto place is remembered${forSide} next time.`
             : "Not remembered: one click asks again next time. Choose a template to have it remembered.")
           : v === s.remembered?.id ? "" : `Remembered${forSide} next time.`;
-        note.hidden = !note.textContent;
+        // Said in the Templates ⓘ now; on the screen it was one more grey line (2026-12-07).
+        note.hidden = true;
       };
       div.append(note);
       tellRemembered();
@@ -622,9 +623,15 @@ function renderTemplates(side) {
     // is filtered out above, so check it against the full list to say why it's gone.
     const refused = suggestTemplate(form, c.templates, remembered, side).refused;
     if (refused) {
-      div.append(el("div", refused.kind === "side"
-        ? `"${refused.template.name}" has no ${side === "BUYER" ? "buyer" : "seller"} blocks — choose another.`
-        : `"${refused.template.name}" no longer fits: ${refused.reason}.`, "warn"));
+      const w = el("div", refused.kind === "side"
+        ? `Your usual template, "${refused.template.name}", has no ${side === "BUYER" ? "buyer" : "seller"} blocks, so it isn't offered here.`
+        : `Your usual template, "${refused.template.name}", no longer fits: ${refused.reason}.`, "warn");
+      // Only while a template is still to choose: beside Auto place or No template it read as
+      // a fault in the choice made (Dan's test B1 screenshot, 2026-12-07).
+      const showRefused = () => { w.hidden = pick.value === "auto" || pick.value === "none"; };
+      showRefused();
+      pick.addEventListener("change", showRefused);
+      div.append(w);
     }
     box.append(div);
   });
@@ -689,7 +696,9 @@ function updateDeal() {
   // A template picked by hand that has blocks only for the side that isn't signing.
   job.forms.forEach((form, i) => {
     const t = c.templates.find((x) => x.id === $(`tpl-${i}`)?.value);
-    const why = t && sideMismatch(t, side);
+    // Against the deal's side only: with No deal a one-side template decides who signs
+    // (signerCounts), so it can't be the wrong side's.
+    const why = t && sideMismatch(t, deal?.side === "BUYER" || deal?.side === "SELLER" ? deal.side : null);
     if (why) notes.push(`${form.name}: "${t.name}" would place no blocks — ${why}.`);
   });
   if (id === "none" && rsState.noneFits) {
@@ -719,15 +728,16 @@ function updateDeal() {
     const webforms = [...(job.parties ? [job.parties] : job.forms.map((f) => f.parties).filter(Boolean)), namedAcrossCopies(job.forms)];
     // Forms placed from their labels: the lines Auto place found, read at hand-off.
     const labels = job.forms.map((f, i) => ($(`tpl-${i}`)?.value === "auto" ? f.placed?.slots : null)).filter(Boolean);
-    const { counts: n, why } = signerCounts({ deal, formNames: job.forms.map((f) => f.name), templates, labels, webforms, agentSide: job.agentSide });
-    // A number the agent set (typed, or "Use N") stays when a template changes; a different
-    // deal starts the counts again, since it brings its own people.
-    if (rsState.countsDeal !== id) { rsState.countsDeal = id; rsState.countsSet = {}; }
+    const sources = signerSources({ deal, formNames: job.forms.map((f) => f.name), templates, labels, webforms, agentSide: job.agentSide });
+    const n = sources.pick.counts;
+    // A number the agent set (typed, a source picked) stays when a template changes; a
+    // different deal starts the counts again, since it brings its own people.
+    if (rsState.countsDeal !== id) { rsState.countsDeal = id; rsState.countsSet = {}; rsState.countsFrom = null; }
     if (!rsState.countsSet.BUYER) $("rs-buyers").value = n.BUYER;
     if (!rsState.countsSet.SELLER) $("rs-sellers").value = n.SELLER;
-    $("rs-counts-why").textContent = why;
-    rsState.countSources = { deal, webforms };
-    updateCountCheck();
+    $("rs-counts-why").textContent = sources.pick.why;
+    rsState.sources = sources;
+    drawSigners();
   }
   if (deal) {
     notes.push(...wrongDealWarnings({ webformsAddress: job.address, webformsAgentName: null, deal }));
@@ -759,10 +769,10 @@ function updateDeal() {
   // Plain strings are warnings; actingNotes gives {level, text}. Warnings first, then the
   // quiet context lines.
   const all = notes.map((n) => (typeof n === "string" ? { level: "warn", text: n } : n));
-  $("rs-warn").replaceChildren(
-    ...all.filter((n) => n.level !== "info").map(warnBox),
-    ...all.filter((n) => n.level === "info").map((n) => el("div", n.text, "info")),
-  );
+  // Warnings on the screen; context ("No deal matches…", "No client emails…") in the deal's
+  // ⓘ, so the screen holds only what changes the draft (Dan, 2026-12-07).
+  $("rs-warn").replaceChildren(...all.filter((n) => n.level !== "info").map(warnBox));
+  $("rs-deal-notes").replaceChildren(...all.filter((n) => n.level === "info").map((n) => el("p", n.text)));
   updateAgent();
   updateCopies();
 }
@@ -807,24 +817,50 @@ function oneSignerChoice() {
 $("rs-one-signer").addEventListener("change", () => { if (rsState) { rsState.oneSignerTouched = true; updateCopies(); } });
 
 /** The forms-vs-deal line under the Signers boxes (countDisagreements), one per side. */
-function updateCountCheck() {
-  const src = rsState?.countSources || {};
-  const current = { BUYER: Number($("rs-buyers").value) || 0, SELLER: Number($("rs-sellers").value) || 0 };
-  const box = $("rs-counts-check");
-  box.replaceChildren(...countDisagreements({ deal: src.deal, webforms: src.webforms, current }).map((d) => {
-    const b = el("button", d.useLabel, "link");
-    b.type = "button";
-    b.onclick = () => {
-      const input = $(d.role === "BUYER" ? "rs-buyers" : "rs-sellers");
-      input.value = d.use;
-      input.dispatchEvent(new Event("input"));
-      input.focus();
-    };
-    const row = el("div", "", "count-check");
-    row.append(el("span", d.text), b);
-    return row;
+/** The one Signers line: the numbers in words and where they came from; the first source
+ *  that says otherwise, as one line with "Use that instead"; and under Change, every
+ *  source as a choice above the numbers themselves. */
+function drawSigners() {
+  const s = rsState?.sources;
+  if (!s) return;
+  const now = { BUYER: Number($("rs-buyers").value) || 0, SELLER: Number($("rs-sellers").value) || 0 };
+  const all = [s.pick, ...s.others];
+  const from = all.find((o) => o.by === rsState.countsFrom && sameCounts(o.counts, now))
+    || (sameCounts(s.pick.counts, now) ? s.pick : all.find((o) => sameCounts(o.counts, now))) || null;
+  const by = from ? from.by : "own";
+  const sum = $("rs-signers-sum");
+  sum.replaceChildren(document.createTextNode(`${countWords(now)} `), el("span", `· ${by === "guess" ? "nothing says which side" : `from ${SOURCE_NAME[by]}`}`, "from"));
+  const other = all.find((o) => o.by !== by && !sameCounts(o.counts, now) && o.by !== "guess");
+  $("rs-signers-alt").hidden = !other || !$("rs-signers-edit").hidden; // Change lists it anyway
+  if (other) {
+    $("rs-signers-alt-text").textContent = `${SOURCE_NAME[other.by].replace(/^the /, "The ")} says ${countWords(other.counts)}.`;
+    $("rs-signers-use").onclick = () => useCounts(other);
+  }
+  const list = $("rs-sources-list");
+  list.replaceChildren(...all.filter((o) => o.by !== "guess").map((o) => {
+    const input = el("input");
+    Object.assign(input, { type: "radio", name: "rs-source", checked: o.by === by });
+    input.addEventListener("change", () => useCounts(o));
+    const label = el("label", "", "src");
+    label.append(input, el("span", `${SOURCE_NAME[o.by].replace(/^the /, "The ")} `), el("span", `· ${countWords(o.counts)}`, "from"));
+    return label;
   }));
+  $("rs-sources").hidden = list.children.length < 2;
 }
+function useCounts(o) {
+  rsState.countsFrom = o.by;
+  $("rs-buyers").value = o.counts.BUYER || 0;
+  $("rs-sellers").value = o.counts.SELLER || 0;
+  for (const id of ["rs-buyers", "rs-sellers"]) $(id).dispatchEvent(new Event("input"));
+}
+$("rs-signers-change").addEventListener("click", () => {
+  const box = $("rs-signers-edit");
+  box.hidden = !box.hidden;
+  $("rs-signers-change").textContent = box.hidden ? "Change" : "Done";
+  $("rs-signers-change").setAttribute("aria-expanded", String(!box.hidden));
+  drawSigners();
+});
+
 
 /** A warning, plus — for a TC acting for a different agent than WEBForms — an OFFER to
  *  switch. Only an offer: one teammate may have built the forms for the agent she's acting
@@ -967,7 +1003,7 @@ $("rs-agent-pick").addEventListener("change", () => {
 for (const [id, role] of [["rs-buyers", "BUYER"], ["rs-sellers", "SELLER"]]) $(id).addEventListener("input", () => {
   if (!rsState) return;
   (rsState.countsSet ||= {})[role] = true;
-  updateCountCheck();
+  drawSigners();
   updateAgent();
   updateCopies();
 });

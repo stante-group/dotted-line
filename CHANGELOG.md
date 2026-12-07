@@ -5,6 +5,13 @@ Dotted Line by itself a few hours after a version is published.
 
 ## Not released yet
 
+- **A cleaner Set up screen.** Signers is one line that says where the numbers came from
+  ("1 seller · from the form"), with Change to set them yourself. When the deal, WEBForms
+  and the form disagree, one line says so with "Use that instead". Notes about the deal moved
+  into its ⓘ.
+- **With no deal, a form's own lines decide who signs.** A seller-only form sent by a
+  buyer's agent now suggests its seller, where it used to suggest the buyers and place no
+  blocks. One click stops so you can check.
 - **Dotted Line now knows which of Real Signature's steps you're on.** It reads the dot
   Real's step bar draws for the current step. Before, it couldn't tell, so the panel didn't
   close by itself and Check before you send didn't run on Review.

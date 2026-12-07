@@ -119,7 +119,7 @@ export function planDraft({ job, c, remembered = {}, agentMode = "one" }) {
   });
 
   const picked = templateIds.map((id) => c.templates.find((t) => t.id === id)).filter(Boolean);
-  const { counts } = signerCounts({
+  const { counts, by: countsBy } = signerCounts({
     deal, formNames: job.forms.map((f) => f.name),
     templates: picked.map((t) => t.slots).filter(Boolean),
     labels: templateIds.map((id, i) => (id === "auto" ? job.forms[i].placed?.slots : null)).filter(Boolean),
@@ -128,6 +128,12 @@ export function planDraft({ job, c, remembered = {}, agentMode = "one" }) {
     agentSide: job.agentSide,
   });
 
+  // With No deal, the form's one side beat the agent's side in WEBForms (signerCounts): a
+  // choice to look at before the draft exists, so one click stops (Dan's test B1).
+  if (!deal && countsBy === "form" && (job.agentSide === "BUYER" || job.agentSide === "SELLER")
+    && !(counts[job.agentSide] > 0)) {
+    needs.push(`The form only has ${job.agentSide === "BUYER" ? "seller" : "buyer"} lines, but you're the ${job.agentSide === "BUYER" ? "buyer's" : "listing"} agent in WEBForms — check who signs.`);
+  }
   if (deal) {
     // The panel's warnings, each of which wants a look before the draft exists.
     for (const n of actingNotes({ me: c.me, deal, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail })) {
