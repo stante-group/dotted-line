@@ -3,7 +3,7 @@
 What changed in each version, in plain words. The newest is at the top. Chrome updates
 Dotted Line by itself a few hours after a version is published.
 
-## Not released yet
+## 0.4.0 — 2026-12-07
 
 - **Customer lines go to the signers you've added.** On a customer form that doesn't say
   which side the customer is on, Auto place on Prepare now gives the customer lines to the

@@ -51,7 +51,7 @@ If an agent has given you Real Signature access in reZEN, pick them under "Actin
 
 Free and open source (MIT): https://github.com/stante-group/dotted-line
 
-What's new in 0.3.5: Auto place works on PDFs that were signed or saved again, such as a signed contract. Before, it could stop with "page count differs". Every version's changes: https://github.com/stante-group/dotted-line/blob/main/CHANGELOG.md
+What's new in 0.4.0: On Review, the panel says "Ready to send" or what's missing. It gets out of the way on Prepare, and the icon can take you straight to Real Signature. Company clients sign on the "Per:" lines. A form ticked once per buyer can go one signer per copy. Packets you haven't set up show on the home page. A cleaner Set up screen. Every version's changes: https://github.com/stante-group/dotted-line/blob/main/CHANGELOG.md
 
 Made by the Deal Dates team (dealdates.app).
 Dotted Line is an independent tool. It is not made, endorsed or supported by Lone Wolf Technologies, CREA or Real Broker. WEBForms, reZEN and Real Signature are their owners' trademarks.

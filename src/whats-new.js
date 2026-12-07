@@ -9,6 +9,5 @@
 // and test/whats-new.test.js fails on anything that looks like it.
 
 export const WHATS_NEW = {
-  // Drafted from "Not released yet" on 2026-11-09. Rewrite it when 0.4.0 is dated.
-  "0.4.0": "Signing in to Real Signature partway through a draft no longer shows an error. Your forms wait while you sign in.",
+  "0.4.0": "Fewer clicks: the icon can take you straight to Real Signature, and the panel steps aside on Prepare and checks for anything missing on Review. Company clients sign on the Per: lines, a form ticked once per buyer can go one signer per copy, and packets you haven't set up show on the home page.",
 };
