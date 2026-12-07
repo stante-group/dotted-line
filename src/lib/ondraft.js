@@ -174,7 +174,7 @@ export function packetPlacedSummary(results) {
   const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const parts = [];
   if (added) parts.push(`Placed ${n(added, "block")} on ${n(results.filter((r) => r.added).length, "document")}.`);
-  if (full.length) parts.push(full.length === results.length ? "Every block Dotted Line would place is already on this packet."
+  if (full.length) parts.push(full.length === results.length ? "Every block Dotted Line would place is already on this packet. If you just removed blocks, press Save as Draft, then Auto place again."
     : `${n(full.length, "document")} already ${full.length === 1 ? "has" : "have"} every block Dotted Line would place.`);
   // Lines a document had that nobody could be given (a customer form naming no side).
   const notes = results.filter((r) => r.note).map((r) => `${r.name}: ${r.note}`);
