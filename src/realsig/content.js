@@ -519,7 +519,12 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   if (tid) {
     try { company = lib.companyClients((await context()).deals.get(tid), lib.draftSigners(draft).counts); } catch { company = false; }
   }
-  const read = pages ? lib.autoLayout(pages, { company }) : null;
+  // Customer lines on a form that names no side: the signers set in Edit details say whose
+  // they are when they're all buyers or all sellers (Dan's test J7, 2026-12-07). Both sides
+  // there, or none: left for the agent, as before.
+  const c = lib.draftSigners(draft).counts;
+  const customerSide = c.BUYER > 0 && !(c.SELLER > 0) ? "BUYER" : c.SELLER > 0 && !(c.BUYER > 0) ? "SELLER" : null;
+  const read = pages ? lib.autoLayout(pages, { company, customerSide }) : null;
   const found = read?.layout || null;
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };

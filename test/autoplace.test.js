@@ -760,3 +760,23 @@ test("a company whose Per lines have no line drawn above them signs the Seller/B
   ], [rule(36, 190, 237)]);
   assert.deepEqual(labels(autoLayout([p], { company: true }).layout), ["SIGNATURE CLIENT1"]);
 });
+
+// Dan's test J7 (2026-12-07): on Prepare, with the signers already set in Edit details and all
+// on one side, a customer form that names no side gives its customer lines to them. The form's
+// one date line stays the agent's (2026-11-09).
+test("customer lines go to the draft's one side; the date stays the agent's", () => {
+  const p = page([
+    word("CUSTOMER ACKNOWLEDGEMENT", 200, 740, 16),
+    word("SIGNED AND DATED on ____________________", 36, 300),
+    word("Signature of Customer", 36, 228), word("Signature of Customer", 315, 228),
+    word("Signature of Real Estate Brokerage Representative", 36, 120),
+  ], [rule(36, 280, 237), rule(315, 560, 237), rule(36, 280, 129)]);
+  const none = autoLayout([p]);
+  assert.equal(none.left.customer, 2, "no side named: left for the agent");
+  const buyers = autoLayout([p], { customerSide: "BUYER" });
+  assert.equal(buyers.left.customer, 0);
+  const sigs = buyers.layout.fieldDefinitions.filter((f) => f.type === "SIGNATURE").map((f) => `${f.signeeType}${f.signeeIndex + 1}`).sort();
+  assert.deepEqual(sigs, ["AGENT1", "BUYER1", "BUYER2"]);
+  const dates = buyers.layout.fieldDefinitions.filter((f) => /DATE/.test(f.type)).map((f) => f.signeeType);
+  assert.ok(dates.every((t) => t === "AGENT"), `dates: ${dates}`);
+});

@@ -328,7 +328,7 @@ export function formSides(pages) {
 }
 
 /** The blocks one page's labels point to: [{type, role, x, y (bottom), w, h, order}]. */
-export function pageBlocks(page, { lease = false, sides = { party: null }, officers = false } = {}) {
+export function pageBlocks(page, { lease = false, sides = { party: null }, officers = false, customerSide = null } = {}) {
   const lines = toLines(page.items || []).map((l) => (lease ? asSale(l) : l));
   // Dotted or underscored lines typed as text are signing lines too (OREA prints its lines
   // as rows of dots; CREA's certificates as dots with spaces between, ". . . .").
@@ -370,7 +370,9 @@ export function pageBlocks(page, { lease = false, sides = { party: null }, offic
     // the agent's date, as on the Fee Disclosure, where it's the only line. It used to go
     // with the customers' lines, and the agent's signature had no date (Dan, 2026-11-09).
     if (role === "CUSTOMER" || (role === "CLIENT" && "customer" in sides)) {
-      role = sides.customer ?? null;
+      // No side named, but the draft's signers are all on one side (Auto place on Prepare,
+      // after Edit details): the customer lines are theirs (Dan's test J7, 2026-12-07).
+      role = sides.customer ?? customerSide ?? null;
       // Left for the agent, and counted so the panel can say so (Dan, 2026-11-03).
       if (!role) { if (extra.sig) out.left = (out.left || 0) + 1; return; }
     }
@@ -697,7 +699,7 @@ export function assignSlots(blocks) {
  *  label was recognised. AGENT is a placeholder for "the agent, whichever side": resolve it
  *  with forAgent() before applying.
  *  company: every client who signs is a company (companyClients). */
-export function autoLayout(pages, { company = false } = {}) {
+export function autoLayout(pages, { company = false, customerSide = null } = {}) {
   const fieldDefinitions = [];
   const documentFieldValidations = [];
   const most = {};
@@ -709,7 +711,7 @@ export function autoLayout(pages, { company = false } = {}) {
   // "Seller/Buyer" lines above them stay blank. Only on a form that has Per lines: a form
   // without them still has the company's officer sign the Seller/Buyer line.
   const officers = company && pages.some((page) => toLines(page.items || []).some((l) => SIGNING_OFFICER.test(l.text)));
-  let raw = pages.map((page) => pageBlocks(page, { lease, sides, officers }));
+  let raw = pages.map((page) => pageBlocks(page, { lease, sides, officers, customerSide }));
   // Per lines whose drawn line can't be found would leave the company with no signature at
   // all: then its officer signs the Seller/Buyer lines, as before.
   const clientSigs = (r) => r.flat().some((b) => b.sig && ["CLIENT", "BUYER", "SELLER"].includes(b.role));
@@ -747,6 +749,20 @@ export function autoLayout(pages, { company = false } = {}) {
     }
   });
   if (!fieldDefinitions.length) return { layout: null, found, left };
+  // Customer lines given to the draft's signers (customerSide): the form's one "SIGNED AND
+  // DATED" line stays the agent's, as without them (Dan, 2026-11-09), rather than moving to
+  // the customer and leaving the agent's signature undated.
+  if (customerSide && sides.customer === null) {
+    const base = autoLayout(pages, { company }).layout?.fieldDefinitions || [];
+    const at = (f) => `${f.fieldLocations[0].pageNum}:${f.fieldLocations[0].position.join(",")}`;
+    const agentDates = new Map(base.filter((f) => /DATE/.test(f.type) && AGENT_TYPES.includes(f.signeeType)).map((f) => [at(f), f]));
+    for (const f of fieldDefinitions) {
+      const a = /DATE/.test(f.type) && agentDates.get(at(f));
+      if (a) { f.signeeType = a.signeeType; f.signeeIndex = a.signeeIndex; }
+    }
+    for (const k of Object.keys(most)) delete most[k];
+    for (const f of fieldDefinitions) most[f.signeeType] = Math.max(most[f.signeeType] || 0, f.signeeIndex + 1);
+  }
   return {
     layout: {
       pagesCount: pages.length,
