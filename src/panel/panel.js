@@ -77,6 +77,13 @@ function say(text, kind = "note") {
   else if (!$("report").hidden) showReport().catch(() => {});
 }
 
+/** Several results, one box each, under the button (say() shows one). items: [{text, level}]. */
+function sayAll(items) {
+  $("status").replaceChildren("");
+  $("msg").replaceChildren(...items.map((i) => el("div", i.text, i.level)));
+  $("report").hidden = true;
+}
+
 /** Lines a draft's forms had that Dotted Line left for the agent (formBody's notes), as
  *  text to follow the result: " Form: 2 customer signature lines weren't placed: …". */
 function leftText(r) {
@@ -1542,7 +1549,8 @@ async function placeDraft(tab, id, side = null) {
     $("dr-status").textContent = "";
     chrome.runtime.sendMessage({ type: "report:placed", outcome: r.added ? null : r.outcome, added: r.added }).catch(() => {});
     if (r.added) {
-      say(`Placed ${r.added} block${r.added > 1 ? "s" : ""}. ${REOPENS}${r.note ? ` ${r.note}` : ""}`, r.note ? "warn" : "ok");
+      sayAll([{ text: `Placed ${r.added} block${r.added > 1 ? "s" : ""}. ${REOPENS}`, level: "ok" },
+        ...(r.note ? [{ text: r.note, level: "warn" }] : [])]);
       // Real's editor holds the draft as it loaded it; a reload shows the new blocks, and
       // stops its next save from writing back the draft without them.
       await chrome.tabs.reload(tab.id);
@@ -1661,11 +1669,12 @@ async function placePacket(tab, ids, side = null, names = []) {
     chrome.runtime.sendMessage({ type: "report:placed", outcome: added ? null : outcome, added }).catch(() => {});
     const sum = packetPlacedSummary(results);
     if (added) {
-      say(`${sum.text} ${REOPENS}`, sum.level);
+      // Where the blocks are goes with "Placed …"; each problem in a box of its own.
+      sayAll(sum.items.map((i, k) => (k === 0 && i.level === "ok" ? { ...i, text: `${i.text} ${REOPENS}` } : i)));
       await chrome.tabs.reload(tab.id);
       maybeClose("placed", tab, { added, note: sum.level !== "ok", busy: false });
     } else {
-      say(sum.text, "warn");
+      sayAll(sum.items);
       $("dr-go").disabled = false;
     }
   } catch (e) {
