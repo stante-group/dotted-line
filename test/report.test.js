@@ -433,3 +433,19 @@ test("Check before you send: its failures are step review, and nothing of the ch
   const shape = errorReport({ error: new Error("Real Signature's draft changed shape"), step: "review", version: "0.4.0", chrome: "141" });
   assert.deepEqual([shape.cls, shape.code], ["changed-shape", "changed-shape"]);
 });
+
+test("0.4.1: the daily count says how many drafts had lines given out by printed names, and how many were warned", async () => {
+  const { tallyOk, okReport } = await import("../src/lib/report.js");
+  let t = null;
+  for (const o of [{ named: true }, { warned: true }, { named: true, warned: true }, {}]) {
+    t = tallyOk(t, { day: "2026-12-10", version: "0.4.1", path: "panel", forms: 1, labels: true, ...o }).tally;
+  }
+  const r = okReport({ chrome: "158", ...t });
+  assert.deepEqual(r.counts, { "one-click": 0, panel: 4, labels: 4, named: 2, warned: 2 });
+  // A day with neither reads as before 0.4.1: no new keys at all.
+  const plain = okReport({ chrome: "158", ...tallyOk(null, { day: "2026-12-10", version: "0.4.1", path: "panel", forms: 1 }).tally });
+  assert.deepEqual(Object.keys(plain.counts), ["one-click", "panel", "labels"]);
+  // Only numbers: anything else is dropped.
+  assert.deepEqual(okReport({ chrome: "158", day: "2026-12-10", version: "0.4.1", counts: { panel: 1, named: "Jordan Sample", warned: -3 }, forms: {} }).counts,
+    { "one-click": 0, panel: 1, labels: 0 });
+});

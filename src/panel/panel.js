@@ -1084,7 +1084,7 @@ $("rs-go").addEventListener("click", async () => {
     });
     await chrome.storage.local.set({ templateFor: next });
     await chrome.runtime.sendMessage({ type: "job:done", id: job.id, templateIds });
-    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: job.forms.length, labels: templateIds.includes("auto") }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: job.forms.length, labels: templateIds.includes("auto"), named: !!r.lines?.named, warned: !!r.lines?.warned }).catch(() => {});
     await chrome.tabs.update(tab.id, { url: new URL(r.url, RS).toString() });
     done();
     say((r.packet && r.drafts === 1 ? `Packet ready. Add the ${roleWords(r.unfilled)} in Add Signees.`
@@ -1128,7 +1128,7 @@ async function finishDraft(templateId, counts) {
     if (r?.error) throw new Error(r.error);
     // The day's count, and — Auto place having found nothing — why, as Prepare's does.
     const auto = templateId === "auto";
-    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: 1, labels: auto }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: 1, labels: auto, named: !!r.lines?.named, warned: !!r.lines?.warned }).catch(() => {});
     if (auto && job.forms[0].placed?.outcome) {
       chrome.runtime.sendMessage({ type: "report:placed", outcome: job.forms[0].placed.outcome, added: 0 }).catch(() => {});
     }
@@ -1179,7 +1179,7 @@ async function finishPacket(templateIds, counts) {
     });
     if (r?.error) throw new Error(r.error);
     const autos = job.forms.filter((_, i) => templateIds[i] === "auto");
-    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: job.forms.length, labels: autos.length > 0 }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "report:ok", path: "panel", forms: job.forms.length, labels: autos.length > 0, named: !!r.lines?.named, warned: !!r.lines?.warned }).catch(() => {});
     for (const f of autos) {
       if (f.placed?.outcome) chrome.runtime.sendMessage({ type: "report:placed", outcome: f.placed.outcome, added: 0 }).catch(() => {});
     }
@@ -1547,7 +1547,7 @@ async function placeDraft(tab, id, side = null) {
     if (r.needSide) { askSide(r.counts, (s) => placeDraft(tab, id, s)); return; }
     $("dr-status").className = "note";
     $("dr-status").textContent = "";
-    chrome.runtime.sendMessage({ type: "report:placed", outcome: r.added ? null : r.outcome, added: r.added }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "report:placed", outcome: r.added ? null : r.outcome, added: r.added, named: !!r.lines?.named, warned: !!r.lines?.warned }).catch(() => {});
     if (r.added) {
       sayAll([{ text: `Placed ${r.added} block${r.added > 1 ? "s" : ""}. ${REOPENS}`, level: "ok" },
         ...(r.note ? [{ text: r.note, level: "warn" }] : [])]);
@@ -1653,6 +1653,8 @@ async function placePacket(tab, ids, side = null, names = []) {
   say("");
   let added = 0, outcome = null;
   const results = [];
+  const lines = { named: false, warned: false }; // for the daily count
+
   try {
     // One document at a time: each is its own read and save, like a single draft's.
     for (const id of ids) {
@@ -1665,12 +1667,13 @@ async function placePacket(tab, ids, side = null, names = []) {
         return;
       }
       added += r.added;
+      lines.named ||= !!r.lines?.named; lines.warned ||= !!r.lines?.warned;
       if (!r.added) outcome ||= r.outcome;
       results.push({ name: names.at(results.length) || "A document", added: r.added, skipped: r.skipped, outcome: r.outcome || null, note: r.note || "" });
     }
     $("dr-status").className = "note";
     $("dr-status").textContent = "";
-    chrome.runtime.sendMessage({ type: "report:placed", outcome: added ? null : outcome, added }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "report:placed", outcome: added ? null : outcome, added, ...lines }).catch(() => {});
     const sum = packetPlacedSummary(results);
     if (added) {
       // Where the blocks are goes with "Placed …"; each problem in a box of its own.

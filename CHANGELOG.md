@@ -17,6 +17,8 @@ Dotted Line by itself a few hours after a version is published.
   without flattening keeps its names in fields; Auto place now reads them like printed text.
 - After Auto place on Prepare, the panel says to go to the Prepare step. It used to say
   "press Next twice", but Real Signature's first button says Skip when no transaction is chosen.
+- **The daily draft count (if you send reports) adds two numbers:** how many drafts had
+  lines given out by printed names, and how many got the warning. Never the names.
 
 ## 0.4.0 — 2026-12-07
 

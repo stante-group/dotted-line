@@ -60,7 +60,9 @@ With your yes, it sends the Deal Dates team:
 - **when Dotted Line can't tell which of Real Signature's steps a document is on** (so
   its check before you send has stopped working): only that, once a day at most;
 - **once a day, a count of drafts that worked**, by how they were made (one click or the
-  side panel), how many had a form placed from its labels, and how many forms they had;
+  side panel), how many had a form placed from its labels, how many had a signer's lines
+  given out by the names printed under them, how many got the warning that a printed name
+  isn't one of the signers (just the numbers, never the names), and how many forms they had;
 - with both, the Dotted Line and Chrome version numbers, and how many drafts this browser
   has made and how many failed.
 

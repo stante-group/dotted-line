@@ -181,7 +181,7 @@ async function setup() {
  *  signers and the agent. The same for a form from WEBForms and for a PDF the agent uploaded
  *  in Real Signature (setupDraft), so both make the same draft. */
 async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal, agentSide = null,
-  webformsUserName = null, webformsUserEmail = null, name, pageCount, signees, sender, emailSubject, notes = null }) {
+  webformsUserName = null, webformsUserEmail = null, name, pageCount, signees, sender, emailSubject, notes = null, lines = null }) {
   const { rs, lib } = c;
   let layout = null;
   const left = { customer: 0, clients: 0 }; // lines left for the agent, said in the panel (notes)
@@ -197,7 +197,10 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
     if (stranger && notes) notes.push(`${String(name).replace(/\.pdf$/i, "")}: ${stranger}`);
     // The names printed under the lines say whose each is (byPrintedNames), before slots
     // the counts don't use come off.
-    if (read.layout) layout = lib.dropUnusedSlots(lib.byPrintedNames(read.layout, read.below, signees), counts);
+    const byNames = read.layout ? lib.byPrintedNames(read.layout, read.below, signees) : null;
+    // For the daily count (report.js): how lines were given out, never to whom.
+    if (lines) { lines.named ||= byNames !== read.layout; lines.warned ||= !!stranger; }
+    if (byNames) layout = lib.dropUnusedSlots(byNames, counts);
   } else if (templateId) {
     const t = c.templates.get(templateId)?.t || (await rs.getTemplate(templateId));
     layout = lib.dropUnusedSlots(lib.stripTemplate(t), counts);
@@ -265,6 +268,7 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
   let packetId = null;
   const unfilled = new Set(); // signer roles left for the agent to fill (see unfilledRoles)
   const notes = []; // lines left for the agent, one sentence per form (formBody)
+  const lines = { named: false, warned: false }; // formBody: for the daily count
   // Seconds per step, summed over the forms (numbers only, for "Check my setup").
   const timings = { upload: 0, readBack: 0, save: 0 };
   const timed = async (k, p) => { const s = Date.now(); try { return await p; } finally { timings[k] = Math.round(((timings[k] || 0) + (Date.now() - s) / 1000) * 10) / 10; } };
@@ -280,7 +284,7 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
         // The side the agent picked in the panel ("You sign as") when nothing else says it.
         agentSide: agentSide || job.agentSide, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail,
         name: job.forms.length > 1 ? String(form.name).replace(/\.pdf$/i, "") : title,
-        pageCount: form.pageCount, signees, sender, emailSubject, notes,
+        pageCount: form.pageCount, signees, sender, emailSubject, notes, lines,
         // (named by the form even in a packet of one, so the note says which form)
       });
       // One signer per copy: this copy keeps only its own signer's blocks on that side; every
@@ -305,12 +309,12 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
       const p = await timed("packet", rs.createPacketDraft(title, created));
       if (!p?.id) throw Object.assign(new Error("Real Signature's packet answer changed shape"), { leftover: true });
       packetId = p.id;
-      return { url: `/one-time-documents/packet/${packetId}`, drafts: created.length, packet: true, unfilled: [...unfilled], timings, notes };
+      return { url: `/one-time-documents/packet/${packetId}`, drafts: created.length, packet: true, unfilled: [...unfilled], timings, notes, lines };
     }
     // The page Real's own Drafts pencil opens: Transaction → Edit details (signers, names,
     // emails) → Prepare → Review. /prepare/{id} jumped past the first two, so an agent
     // couldn't see who the draft was going to (2026-10-12).
-    return { url: `/one-time-documents/document/${created[0]}`, drafts: 1, packet: false, timings, notes };
+    return { url: `/one-time-documents/document/${created[0]}`, drafts: 1, packet: false, timings, notes, lines };
   } catch (e) {
     // Clean up what this run made, and say so when that can't be vouched for (outside
     // review, 2026-10-15): a delete that fails, or an answer with no id — Real may have made
@@ -446,7 +450,7 @@ async function recentPackets() {
 /** One uploaded document saved whole: deal, signers, agent, blocks, subject. title: its
  *  name, or null to keep the one it has (a packet's documents keep theirs). → the body's
  *  unfilled roles. */
-async function setUpDocument(c, deal, { id, title = null, templateId, counts, agentChoice = null, agentSide = null, emailSubject = null, notes = null }) {
+async function setUpDocument(c, deal, { id, title = null, templateId, counts, agentChoice = null, agentSide = null, emailSubject = null, notes = null, lines = null }) {
   const { rs, lib } = c;
   const draft = await rs.getTemplate(id);
   if (lib.draftSigners(draft) || blockCount(draft)) {
@@ -457,7 +461,7 @@ async function setUpDocument(c, deal, { id, title = null, templateId, counts, ag
   const body = await formBody(c, {
     draft, bytes, templateId, counts, agentChoice, agentSide, deal, name: title || draft.name,
     pageCount: draft.pagesCount ?? lib.countPages(bytes) ?? null,
-    signees: lib.signeesFromDeal(deal || { participants: [] }, counts), sender: lib.senderFor(c.me, deal), emailSubject, notes,
+    signees: lib.signeesFromDeal(deal || { participants: [] }, counts), sender: lib.senderFor(c.me, deal), emailSubject, notes, lines,
   });
   const unfilled = lib.unfilledRoles(body);
   await rs.putDraft(id, body);
@@ -479,31 +483,31 @@ async function dealFor(c, dealId) {
 async function setupPacket({ id, dealId, docs, counts, agentChoice = null, agentSide = null, emailSubject = null }) {
   const c = await context();
   const deal = await dealFor(c, dealId);
-  const unfilled = new Set(), notes = [];
+  const unfilled = new Set(), notes = [], lines = { named: false, warned: false };
   for (const [i, d] of docs.entries()) {
     try {
-      for (const r of await setUpDocument(c, deal, { id: d.id, templateId: d.templateId, counts, agentChoice, agentSide, emailSubject, notes })) unfilled.add(r);
+      for (const r of await setUpDocument(c, deal, { id: d.id, templateId: d.templateId, counts, agentChoice, agentSide, emailSubject, notes, lines })) unfilled.add(r);
     } catch (e) {
       throw new Error(i ? `${i} of ${docs.length} documents are set up; the next one failed: ${e.message}` : e.message);
     }
   }
-  return { url: `/one-time-documents/packet/${id}`, drafts: docs.length, packet: true, unfilled: [...unfilled], notes };
+  return { url: `/one-time-documents/packet/${id}`, drafts: docs.length, packet: true, unfilled: [...unfilled], notes, lines };
 }
 
 async function setupDraft({ id, title, dealId, templateId, counts, agentChoice = null, agentSide = null, emailSubject = null }) {
   const c = await context();
   const deal = await dealFor(c, dealId);
-  const notes = [];
-  const unfilled = await setUpDocument(c, deal, { id, title, templateId, counts, agentChoice, agentSide, emailSubject, notes });
+  const notes = [], lines = { named: false, warned: false };
+  const unfilled = await setUpDocument(c, deal, { id, title, templateId, counts, agentChoice, agentSide, emailSubject, notes, lines });
   const { rs } = c;
   // A role nobody fills: a packet of one, as rs:create does — a single document's Edit
   // details would delete that role's blocks (see create()).
   if (unfilled.length) {
     const p = await rs.createPacketDraft(title, [id]);
     if (!p?.id) throw new Error("Real Signature's packet answer changed shape. Check your Drafts: the draft is set up, but may not be in a packet");
-    return { url: `/one-time-documents/packet/${p.id}`, drafts: 1, packet: true, unfilled, notes };
+    return { url: `/one-time-documents/packet/${p.id}`, drafts: 1, packet: true, unfilled, notes, lines };
   }
-  return { url: `/one-time-documents/document/${id}`, drafts: 1, packet: false, notes };
+  return { url: `/one-time-documents/document/${id}`, drafts: 1, packet: false, notes, lines };
 }
 
 // dryRun: what Auto place WOULD add, saving nothing — the panel asks on Prepare, so it can
@@ -533,6 +537,7 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   // The form's one date line is the agent's only when the agent is a signer here.
   const read = pages ? lib.autoLayout(pages, { company, customerSide, agentSigns: !!lib.draftSigners(draft).agentRole }) : null;
   const found = read?.layout ? lib.byPrintedNames(read.layout, read.below, draft?.defaults?.signees) : null;
+  const strangers = lib.strangerLines(read?.layout, read?.below, draft?.defaults?.signees, { company });
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };
   const { body, added, skipped } = placed;
@@ -540,7 +545,8 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   if (added && !dryRun) await rs.putDraft(id, body);
   // Client lines aren't left here: with both sides on the draft, the panel asks whose (needSide).
   return { added, skipped, outcome: lib.placeOutcome({ pages, error, blocks: found?.fieldDefinitions?.length || 0 }),
-    note: [lib.leftNote(read?.left), lib.strangerNote(lib.strangerLines(read?.layout, read?.below, draft?.defaults?.signees, { company }))].filter(Boolean).join(" ") };
+    note: [lib.leftNote(read?.left), lib.strangerNote(strangers)].filter(Boolean).join(" "),
+    lines: { named: !!found && found !== read?.layout, warned: strangers > 0 } };
 }
 
 /** Open Real's own "Acting as" menu (bottom left), so the TC can pick another agent. Opens

@@ -336,12 +336,12 @@ function recordError({ error, step, ctx }) {
   });
 }
 
-function recordOk({ path, forms, labels = false }) {
+function recordOk({ path, forms, labels = false, named = false, warned = false }) {
   // A draft made means the agent is busy with Dotted Line: the What's new note is seen.
   chrome.storage.local.remove(WHATS_NEW_KEY).catch(() => {});
   return serial(async () => {
     const { draftStats = {}, okTally = null, reporting } = await chrome.storage.local.get(["draftStats", "okTally", "reporting"]);
-    const { tally, due } = tallyOk(okTally, { day: today(), version: VERSION, path, forms, labels });
+    const { tally, due } = tallyOk(okTally, { day: today(), version: VERSION, path, forms, labels, named, warned });
     await chrome.storage.local.set({ draftStats: { made: (draftStats.made || 0) + 1, failed: draftStats.failed || 0 }, okTally: tally });
     if (due && reporting === "yes") post(okReport({ chrome: CHROME, ...due })); // not awaited: see recordError
   });
@@ -488,7 +488,7 @@ async function autoCreateOnce(id) {
     lap("oneClickTotal", t0);
     await keep();
     const labels = plan.templateIds.includes("auto");
-    recordOk({ path: "one-click", forms: job.forms.length, labels }).catch(() => {});
+    recordOk({ path: "one-click", forms: job.forms.length, labels, named: !!r.lines?.named, warned: !!r.lines?.warned }).catch(() => {});
     if (labels) recordLabels({ job: withoutPdfs(job), templateIds: plan.templateIds, path: "one-click" }).catch(() => {});
     return { done: true, packet: !!r.packet };
   } catch (e) {
@@ -759,11 +759,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // receiver must stay compatible with every released version. None: why, as a labels
     // report, with no form code (Real Signature's upload has no library code to give).
     if (msg.type === "report:placed") {
-      if (msg.added > 0) await recordOk({ path: "panel", forms: 1, labels: true });
+      if (msg.added > 0) await recordOk({ path: "panel", forms: 1, labels: true, named: msg.named === true, warned: msg.warned === true });
       else if (msg.outcome) await recordLabels({ job: { forms: [{ library: null, placed: { outcome: msg.outcome } }] }, templateIds: ["auto"], path: "draft" });
       return { ok: true };
     }
-    if (msg.type === "report:ok") return recordOk({ path: msg.path, forms: msg.forms, labels: msg.labels === true }).then(() => ({ ok: true }));
+    if (msg.type === "report:ok") return recordOk({ path: msg.path, forms: msg.forms, labels: msg.labels === true, named: msg.named === true, warned: msg.warned === true }).then(() => ({ ok: true }));
     if (msg.type === "report:last") {
       if (!REPORTS_ON) return null; // nothing to offer: the panel shows no report box
       const { lastReport: l } = await chrome.storage.local.get("lastReport");

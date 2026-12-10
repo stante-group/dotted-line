@@ -315,6 +315,11 @@ export function sanitizeReport(r) {
     out.day = DAY.test(r.day) ? r.day : null;
     // labels: how many of those drafts had a form placed from its labels (of either path).
     out.counts = { "one-click": count(r.counts?.["one-click"]), panel: count(r.counts?.panel), labels: count(r.counts?.labels) };
+    // From 0.4.1, of those drafts: how many had a side's lines given out by the names printed
+    // under them (byPrintedNames), and how many got the "name isn't one of the signers"
+    // warning (strangerLines). Counts only, never the names. Left out when 0, so a day
+    // without either reads exactly as before.
+    for (const k of ["named", "warned"]) if (count(r.counts?.[k]) > 0) out.counts[k] = count(r.counts[k]);
     out.forms = Object.fromEntries(ENUMS.forms.map((b) => [b, count(r.forms?.[b])]));
     return out;
   }
@@ -413,11 +418,13 @@ export function tallyDue(tally, { day, version }) {
 }
 
 /** Adds one draft. → {tally, due}: due is the previous tally when it should go now. */
-export function tallyOk(tally, { day, version, path, forms, labels = false }) {
+export function tallyOk(tally, { day, version, path, forms, labels = false, named = false, warned = false }) {
   const due = tallyDue(tally, { day, version }) ? tally : null;
   const next = tally && tally.day === day && tally.version === version ? structuredClone(tally) : emptyTally(day, version);
   if (ENUMS.path.includes(path)) next.counts[path] += 1;
   if (labels) next.counts.labels = (next.counts.labels || 0) + 1; // a tally from before labels has none
+  if (named) next.counts.named = (next.counts.named || 0) + 1;
+  if (warned) next.counts.warned = (next.counts.warned || 0) + 1;
   next.forms[formsBand(forms || 1)] += 1;
   return { tally: next, due };
 }

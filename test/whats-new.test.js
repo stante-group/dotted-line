@@ -57,5 +57,5 @@ test("the panel puts the note in with textContent, never as HTML", () => {
 test("the worker stores it on an update and a draft made marks it seen", () => {
   const bg = readFileSync(new URL("../src/background.js", import.meta.url), "utf8");
   assert.match(bg, /chrome\.runtime\.onInstalled\.addListener\(\(details\) => \{\n  const v = unseenAfterInstall\(details, chrome\.runtime\.getManifest\(\)\.version, WHATS_NEW\);/);
-  assert.match(bg, /function recordOk\(\{ path, forms, labels = false \}\) \{\n[^\n]*\n  chrome\.storage\.local\.remove\(WHATS_NEW_KEY\)/);
+  assert.match(bg, /function recordOk\(\{ path, forms, labels = false, named = false, warned = false \}\) \{\n[^\n]*\n  chrome\.storage\.local\.remove\(WHATS_NEW_KEY\)/);
 });
