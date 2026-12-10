@@ -15,6 +15,8 @@ Dotted Line by itself a few hours after a version is published.
   whose it is on Prepare. Not for a company, whose officer's name is under its Per: lines.
 - **Names typed in a PDF's fill-in fields count.** A PDF filled in a viewer and uploaded
   without flattening keeps its names in fields; Auto place now reads them like printed text.
+- After Auto place on Prepare, the panel names the buttons Real Signature shows: Skip (or
+  Next, if a transaction is chosen), then Next. It used to say "press Next twice".
 
 ## 0.4.0 — 2026-12-07
 
