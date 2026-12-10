@@ -665,27 +665,38 @@ function pageList(doc) {
 async function fieldText(doc, node, ctm, page) {
   const annots = doc.get(node.get("Annots"));
   if (!Array.isArray(annots)) return;
-  for (const ref of annots) {
-    const a = doc.get(ref);
-    if (!(a instanceof Map) || !isName(doc.get(a.get("Subtype")), "Widget")) continue;
-    if ((doc.get(a.get("F")) ?? 0) & 2) continue; // hidden
-    // A field's type can sit on its parent (a field with several widgets).
-    let ft = doc.get(a.get("FT"));
-    for (let up = doc.get(a.get("Parent")), n = 0; !ft && up instanceof Map && n < 5; up = doc.get(up.get("Parent")), n++) ft = doc.get(up.get("FT"));
-    if (!isName(ft, "Tx")) continue;
-    const rect = (doc.get(a.get("Rect")) || []).map((v) => doc.get(v));
-    const apRef = doc.get(a.get("AP"))?.get?.("N");
-    const xo = doc.get(apRef);
-    if (rect.length !== 4 || !(xo instanceof Map)) continue;
-    const bbox = (doc.get(xo.get("BBox")) || [0, 0, 0, 0]).map((v) => doc.get(v));
-    const m = doc.get(xo.get("Matrix"));
-    const mat = Array.isArray(m) && m.length === 6 ? m.map((v) => doc.get(v)) : [1, 0, 0, 1, 0, 0];
-    // Simplified "BBox onto Rect": the drawing's lower-left corner on the field's lower-left.
-    const at = [1, 0, 0, 1, Math.min(rect[0], rect[2]) - bbox[0] * mat[0], Math.min(rect[1], rect[3]) - bbox[1] * mat[3]];
-    const data = await doc.stream(apRef).catch(() => null);
-    const mine = { items: [], shapes: [], fontCache: page.fontCache };
-    await runContent(doc, data, doc.get(xo.get("Resources")), mul(mul(mat, at), ctm), mine, 1);
-    page.items.push(...mine.items);
+  // A form has a few dozen fields a page. Past these, a PDF is either broken or built to stall
+  // the reader (an appearance can draw itself, up to runContent's depth): stop, keep what's read.
+  let budget = 3000;
+  for (const ref of annots.slice(0, 400)) {
+    if (budget <= 0) break;
+    // One bad field (a Rect that isn't four numbers) loses that field, never the page's
+    // words: before 0.4.1 nothing here was read, and that form placed fine (0.4.1 review).
+    try {
+      const a = doc.get(ref);
+      if (!(a instanceof Map) || !isName(doc.get(a.get("Subtype")), "Widget")) continue;
+      if ((doc.get(a.get("F")) ?? 0) & (2 | 32)) continue; // Hidden, NoView
+      // A field's type can sit on its parent (a field with several widgets).
+      let ft = doc.get(a.get("FT"));
+      for (let up = doc.get(a.get("Parent")), n = 0; !ft && up instanceof Map && n < 5; up = doc.get(up.get("Parent")), n++) ft = doc.get(up.get("FT"));
+      if (!isName(ft, "Tx")) continue;
+      const nums = (v, n) => { const x = doc.get(v); return Array.isArray(x) && x.length === n ? x.map((y) => doc.get(y)) : null; };
+      const rect = nums(a.get("Rect"), 4);
+      const apRef = doc.get(a.get("AP"))?.get?.("N");
+      const xo = doc.get(apRef);
+      if (!rect || !rect.every(Number.isFinite) || !(xo instanceof Map)) continue;
+      const bbox = nums(xo.get("BBox"), 4) || [0, 0, 0, 0];
+      const mat = nums(xo.get("Matrix"), 6) || [1, 0, 0, 1, 0, 0];
+      if (![...bbox, ...mat].every(Number.isFinite)) continue;
+      // Simplified "BBox onto Rect": the drawing's lower-left corner on the field's lower-left.
+      const at = [1, 0, 0, 1, Math.min(rect[0], rect[2]) - bbox[0] * mat[0], Math.min(rect[1], rect[3]) - bbox[1] * mat[3]];
+      const data = await doc.stream(apRef).catch(() => null);
+      const mine = { items: [], shapes: [], fontCache: page.fontCache };
+      await runContent(doc, data, doc.get(xo.get("Resources")), mul(mul(mat, at), ctm), mine, 4);
+      const got = mine.items.slice(0, budget);
+      budget -= got.length;
+      page.items.push(...got);
+    } catch { /* this field only */ }
   }
 }
 

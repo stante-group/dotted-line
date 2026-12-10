@@ -669,6 +669,14 @@ function readNamesUnder(page, blocks) {
 const nameTokens = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .split(/[^a-z0-9]+/).filter(Boolean);
 
+/** Whether text printed under a line names this signer: every word of their name is there,
+ *  initials aside ("Jordan A Sample" in reZEN is "Jordan Sample" on the form). A name with
+ *  nothing but initials names nobody. */
+function namesSigner(have, name) {
+  const want = nameTokens(name).filter((t) => t.length > 1);
+  return want.length > 0 && want.every((t) => have.has(t));
+}
+
 // Words that make a line under a signing line a label or a sentence, not somebody's name.
 const NOT_NAME = new Set(("signature signatures signed sign dated date at on of the and or to by for in is as " +
   "buyer buyers seller sellers purchaser purchasers vendor vendors landlord landlords tenant tenants client clients " +
@@ -690,19 +698,33 @@ export function looksLikeName(text) {
  *  signers: placed all the same (in order), but the panel says to check them (Dan,
  *  2026-12-10). Not for a company client: its officer's name is printed under its Per:
  *  lines, and never matches the company's. → a count. */
-export function strangerLines(layout, below, signees, { company = false } = {}) {
+export function strangerLines(layout, below, signees, { company = false, side: picked = null } = {}) {
   if (!layout || !below || company) return 0;
   const sides = ["BUYER", "SELLER"].filter((s) => (signees || []).some((p) => p.signeeType === s));
   let n = 0;
   for (const f of layout.fieldDefinitions) {
     if (f.type !== SIG.type || !CLIENT_ROLES.includes(f.signeeType) || !below[f.index]) continue;
-    const side = f.signeeType === "CLIENT" ? (sides.length === 1 ? sides[0] : null) : f.signeeType;
-    const people = (signees || []).filter((p) => p.signeeType === side && nameTokens(p.name).length);
+    // A "Client" line is the one signing side's, or the side the agent picked; with both
+    // sides and no pick, anyone signing on either side can be the name under it.
+    const side = f.signeeType !== "CLIENT" ? f.signeeType : picked || (sides.length === 1 ? sides[0] : null);
+    const people = (signees || []).filter((p) => (side ? p.signeeType === side : sides.includes(p.signeeType)));
     const have = new Set(nameTokens(below[f.index]));
-    const named = people.some((p) => nameTokens(p.name).every((t) => have.has(t)));
+    const named = people.some((p) => namesSigner(have, p.name));
     if (!named && below[f.index].split("\n").some(looksLikeName)) n++;
   }
   return n;
+}
+
+/** below (fieldIndex → text) for another layout made from this one: dropUnusedSlots,
+ *  forClients and forAgent drop and renumber blocks, so the text follows each block by
+ *  where it sits, and a block they took off has none. */
+export function belowFor(layout, below, from) {
+  if (!layout || !below || !from) return null;
+  const at = (f) => `${f.type}|${f.fieldLocations?.[0]?.pageNum}|${f.fieldLocations?.[0]?.position?.join(",")}`;
+  const byPlace = new Map(from.fieldDefinitions.filter((f) => below[f.index]).map((f) => [at(f), below[f.index]]));
+  const out = {};
+  for (const f of layout.fieldDefinitions) if (byPlace.has(at(f))) out[f.index] = byPlace.get(at(f));
+  return out;
 }
 
 /** The panel's sentence for strangerLines, or "". */
@@ -733,14 +755,14 @@ export function byPrintedNames(layout, below, signees) {
     // A "Client" line is whichever side signs (forClients): only when one side does.
     const side = role === "CLIENT" ? (sides.length === 1 ? sides[0] : null) : role;
     if (!side) continue;
-    const people = signees.filter((p) => p.signeeType === side && nameTokens(p.name).length);
+    const people = signees.filter((p) => p.signeeType === side && nameTokens(p.name).some((t) => t.length > 1));
     if (people.length < 2) continue;
     const pairs = new Map(); // line's slot → signer's slot
     let clash = false;
     for (const f of fields) {
       if (f.signeeType !== role || f.type !== SIG.type || !below[f.index]) continue;
       const have = new Set(nameTokens(below[f.index]));
-      const who = people.filter((p) => nameTokens(p.name).every((t) => have.has(t)));
+      const who = people.filter((p) => namesSigner(have, p.name));
       if (who.length !== 1) { if (who.length > 1) clash = true; continue; }
       const to = who[0].signeeIndex;
       if (pairs.has(f.signeeIndex) && pairs.get(f.signeeIndex) !== to) clash = true;

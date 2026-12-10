@@ -181,9 +181,10 @@ async function setup() {
  *  signers and the agent. The same for a form from WEBForms and for a PDF the agent uploaded
  *  in Real Signature (setupDraft), so both make the same draft. */
 async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal, agentSide = null,
-  webformsUserName = null, webformsUserEmail = null, name, pageCount, signees, sender, emailSubject, notes = null, lines = null }) {
+  webformsUserName = null, webformsUserEmail = null, name, pageCount, signees, sender, emailSubject, notes = null, lines = null, split = false }) {
   const { rs, lib } = c;
   let layout = null;
+  let placed = null; // Auto place's reading of the form, for the names under its lines
   const left = { customer: 0, clients: 0 }; // lines left for the agent, said in the panel (notes)
   // "auto": blocks from the form's printed labels. Nothing recognised → no blocks, as
   // with No template; the agent places them in Real Signature.
@@ -192,14 +193,13 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
     const company = lib.companyClients(deal, counts);
     const read = lib.autoLayout(await lib.readPdfText(bytes).catch(() => []), { company });
     left.customer = read.left?.customer || 0;
-    // A name under a line that isn't a signer's: placed in order, and the panel says to check.
-    const stranger = lib.strangerNote(lib.strangerLines(read.layout, read.below, signees, { company }));
-    if (stranger && notes) notes.push(`${String(name).replace(/\.pdf$/i, "")}: ${stranger}`);
+    placed = read;
     // The names printed under the lines say whose each is (byPrintedNames), before slots
-    // the counts don't use come off.
-    const byNames = read.layout ? lib.byPrintedNames(read.layout, read.below, signees) : null;
-    // For the daily count (report.js): how lines were given out, never to whom.
-    if (lines) { lines.named ||= byNames !== read.layout; lines.warned ||= !!stranger; }
+    // the counts don't use come off. Not on a copy split one signer per copy: its plan
+    // already says whose it is, and keeps its first line's blocks (copies.js line: 0), which
+    // a renumbering would hand to someone else (0.4.1 review).
+    const byNames = read.layout && !split ? lib.byPrintedNames(read.layout, read.below, signees) : read.layout;
+    if (lines) lines.named ||= !!byNames && byNames !== read.layout;
     if (byNames) layout = lib.dropUnusedSlots(byNames, counts);
   } else if (templateId) {
     const t = c.templates.get(templateId)?.t || (await rs.getTemplate(templateId));
@@ -223,6 +223,13 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
     left.clients = lib.clientsLeft(layout, counts);
     layout = lib.withSigners(lib.forAgent(lib.forClients(layout, counts), agents?.signeeType ?? null), counts);
     if (!layout.fieldDefinitions.length) layout = null;
+    // A name under a placed line that isn't a signer's: placed in order, and the panel says
+    // to check. Only lines that kept a block count (belowFor): one taken off has nothing to check.
+    const strangers = layout && placed?.below
+      ? lib.strangerLines(layout, lib.belowFor(layout, placed.below, placed.layout), signees, { company: lib.companyClients(deal, counts) }) : 0;
+    const stranger = lib.strangerNote(strangers);
+    if (stranger && notes) notes.push(`${String(name).replace(/\.pdf$/i, "")}: ${stranger}`);
+    if (lines) lines.warned ||= strangers > 0;
   }
   const note = lib.leftNote(left);
   if (note && notes) notes.push(`${String(name).replace(/\.pdf$/i, "")}: ${note}`);
@@ -284,7 +291,7 @@ async function create({ jobId, title, dealId, templateIds, counts, agentChoice =
         // The side the agent picked in the panel ("You sign as") when nothing else says it.
         agentSide: agentSide || job.agentSide, webformsUserName: job.webformsUserName, webformsUserEmail: job.webformsUserEmail,
         name: job.forms.length > 1 ? String(form.name).replace(/\.pdf$/i, "") : title,
-        pageCount: form.pageCount, signees, sender, emailSubject, notes, lines,
+        pageCount: form.pageCount, signees, sender, emailSubject, notes, lines, split: copyOf.has(i),
         // (named by the form even in a packet of one, so the note says which form)
       });
       // One signer per copy: this copy keeps only its own signer's blocks on that side; every
@@ -537,7 +544,7 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   // The form's one date line is the agent's only when the agent is a signer here.
   const read = pages ? lib.autoLayout(pages, { company, customerSide, agentSigns: !!lib.draftSigners(draft).agentRole }) : null;
   const found = read?.layout ? lib.byPrintedNames(read.layout, read.below, draft?.defaults?.signees) : null;
-  const strangers = lib.strangerLines(read?.layout, read?.below, draft?.defaults?.signees, { company });
+  const strangers = lib.strangerLines(found, lib.belowFor(found, read?.below, read?.layout), draft?.defaults?.signees, { company, side });
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };
   const { body, added, skipped } = placed;

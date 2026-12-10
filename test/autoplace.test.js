@@ -873,3 +873,45 @@ test("words typed in a PDF's fill-in text fields are read where they show, their
   const read = autoLayout([pg]);
   assert.match(Object.values(read.below)[0], /Riley Example/);
 });
+
+test("0.4.1 review: Client lines with both sides, initials in a name, and text that follows blocks", async () => {
+  const { strangerLines, byPrintedNames, belowFor, forAgent } = await import("../src/lib/autoplace.js");
+  const f = (i, signeeType, x) => ({ index: i, type: "SIGNATURE", signeeType, signeeIndex: 0, fieldLocations: [{ pageNum: 1, position: [x, 100, x + 150, 121] }] });
+  const layout = { fieldDefinitions: [f(0, "CLIENT", 36)], signeeConfigs: [], documentFieldValidations: [] };
+  const both = [{ signeeType: "BUYER", signeeIndex: 0, name: "Jordan Sample" }, { signeeType: "SELLER", signeeIndex: 0, name: "Alex Example" }];
+  // The buyer's own name under a Client line, both sides on the draft: a signer, no warning.
+  assert.equal(strangerLines(layout, { 0: "Client Signature\nJordan Sample" }, both), 0);
+  assert.equal(strangerLines(layout, { 0: "Client Signature\nRiley Example" }, both), 1);
+  // The side the agent picked decides: the seller's name under a buyer's Client line warns.
+  assert.equal(strangerLines(layout, { 0: "Client Signature\nAlex Example" }, both, { side: "BUYER" }), 1);
+  // A middle initial in the signer's name isn't printed: still them.
+  const two = { fieldDefinitions: [f(0, "BUYER", 36), { ...f(1, "BUYER", 330), signeeIndex: 1 }], signeeConfigs: [], documentFieldValidations: [] };
+  const withInitial = [{ signeeType: "BUYER", signeeIndex: 0, name: "Jordan A Sample" }, { signeeType: "BUYER", signeeIndex: 1, name: "Alex Sample" }];
+  const below = { 0: "Alex Sample", 1: "Jordan Sample" };
+  assert.equal(strangerLines(two, below, withInitial), 0);
+  assert.deepEqual(byPrintedNames(two, below, withInitial).fieldDefinitions.map((x) => x.signeeIndex), [1, 0]);
+  // After blocks are dropped and renumbered, each one's text still follows it.
+  const withAgent = { ...two, fieldDefinitions: [{ ...f(0, "AGENT", 10) }, ...two.fieldDefinitions.map((x) => ({ ...x, index: x.index + 1 }))] };
+  const b2 = { 1: "Alex Sample", 2: "Jordan Sample" };
+  const dropped = forAgent(withAgent, null);
+  assert.deepEqual(belowFor(dropped, b2, withAgent), { 0: "Alex Sample", 1: "Jordan Sample" });
+});
+
+test("0.4.1 review: a broken fill-in field loses only itself, never the page's words", async () => {
+  const content = "0 0 0 RG 72 120 m 300 120 l S\nBT /F1 10 Tf 72 110 Td (Signature of Buyer) Tj ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 7 0 R] >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Annot /Subtype /Widget /FT /Tx /Rect 5 /AP << /N 8 0 R >> >>",
+    "<< /Type /Annot /Subtype /Widget /FT /Tx /Rect [72 92 272 106] /AP << /N 8 0 R >> >>",
+    "<< /Type /XObject /Subtype /Form /BBox 7 /Length 3 >>\nstream\nq Q\nendstream",
+  ];
+  let out = "%PDF-1.4\n";
+  objs.forEach((o, i) => { out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`;
+  const [pg] = await readPdfText(enc(out));
+  assert.ok(pg.items.some((i) => i.str === "Signature of Buyer"));
+});
