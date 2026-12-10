@@ -3,6 +3,14 @@
 What changed in each version, in plain words. The newest is at the top. Chrome updates
 Dotted Line by itself a few hours after a version is published.
 
+## 0.4.1 — not released yet
+
+- **Each buyer's signature goes on the line with their name under it.** On a form placed
+  from its printed labels, the first buyer line used to go to the deal's first buyer, even
+  when the form had the other buyer's name typed under it. Now the names under the lines
+  decide, for sellers too, and initials and the date follow. When the names don't settle it
+  (none typed, or the same name twice), the lines go in order, as before.
+
 ## 0.4.0 — 2026-12-07
 
 - **Customer lines go to the signers you've added.** On a customer form that doesn't say

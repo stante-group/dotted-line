@@ -784,3 +784,43 @@ test("customer lines go to the draft's one side; the date stays the agent's", ()
   const noAgent = autoLayout([p], { customerSide: "BUYER", agentSigns: false });
   assert.deepEqual(noAgent.layout.fieldDefinitions.filter((f) => /DATE/.test(f.type)).map((f) => `${f.signeeType}${f.signeeIndex + 1}`), ["BUYER1"]);
 });
+
+// ---- the names printed under the lines (byPrintedNames) ----
+// Invented: an MREA-style closing, two buyer lines with the buyers' names typed under them.
+test("names under the buyers' lines decide whose each line is, not the deal's order", async () => {
+  const { byPrintedNames } = await import("../src/lib/autoplace.js");
+  const form = (left, right) => page([
+    word("Date ______________ , 20___", 36, 330),
+    word("Signature of Buyer", 60, 300), word("Signature of Buyer", 340, 300),
+    ...(left ? [word(left, 60, 290)] : []), ...(right ? [word(right, 340, 290)] : []),
+  ], [rule(36, 280, 310), rule(316, 560, 310)]);
+  const signees = [
+    { signeeType: "BUYER", signeeIndex: 0, name: "Jordan Sample" },
+    { signeeType: "BUYER", signeeIndex: 1, name: "Alex Sample" },
+  ];
+  const whose = (layout) => layout.fieldDefinitions.map((f) => `${f.type} ${f.signeeIndex} @${f.fieldLocations[0].position[0]}`);
+
+  // Printed Alex first, Jordan second: the deal has Jordan first.
+  const read = autoLayout([form("Alex Sample", "Jordan Sample")]);
+  assert.deepEqual(Object.values(read.below).sort(), ["Signature of Buyer Alex Sample", "Signature of Buyer Jordan Sample"].sort());
+  const got = byPrintedNames(read.layout, read.below, signees);
+  const sig = got.fieldDefinitions.filter((f) => f.type === "SIGNATURE").map((f) => [f.fieldLocations[0].position[0], f.signeeIndex]);
+  assert.deepEqual(sig, [[38, 1], [318, 0]]);
+  // The form's one date goes with its first line, so with Alex now.
+  const date = got.fieldDefinitions.filter((f) => /DATE/.test(f.type));
+  assert.ok(date.length && date.every((f) => f.signeeIndex === 1), whose(got).join(" | "));
+  assert.deepEqual(got.signeeConfigs, [{ signeeType: "BUYER", minNum: 0, maxNum: 2 }]);
+
+  // Already in the deal's order, nobody named, or the same person twice: left as it was.
+  for (const [l, r] of [["Jordan Sample", "Alex Sample"], [null, null], ["Jordan Sample", "Jordan Sample"]]) {
+    const x = autoLayout([form(l, r)]);
+    assert.equal(byPrintedNames(x.layout, x.below, signees), x.layout, `${l} / ${r}`);
+  }
+  // One line naming somebody: the other line takes the signer not named.
+  const one = autoLayout([form("Alex Sample", null)]);
+  assert.deepEqual(byPrintedNames(one.layout, one.below, signees).fieldDefinitions
+    .filter((f) => f.type === "SIGNATURE").map((f) => f.signeeIndex), [1, 0]);
+  // A signer list without the side, or with one buyer: nothing to sort out.
+  assert.equal(byPrintedNames(read.layout, read.below, signees.slice(0, 1)), read.layout);
+  assert.equal(byPrintedNames(read.layout, read.below, []), read.layout);
+});

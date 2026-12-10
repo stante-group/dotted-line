@@ -191,7 +191,9 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
   if (auto) {
     const read = lib.autoLayout(await lib.readPdfText(bytes).catch(() => []), { company: lib.companyClients(deal, counts) });
     left.customer = read.left?.customer || 0;
-    if (read.layout) layout = lib.dropUnusedSlots(read.layout, counts);
+    // The names printed under the lines say whose each is (byPrintedNames), before slots
+    // the counts don't use come off.
+    if (read.layout) layout = lib.dropUnusedSlots(lib.byPrintedNames(read.layout, read.below, signees), counts);
   } else if (templateId) {
     const t = c.templates.get(templateId)?.t || (await rs.getTemplate(templateId));
     layout = lib.dropUnusedSlots(lib.stripTemplate(t), counts);
@@ -526,7 +528,7 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   const customerSide = c.BUYER > 0 && !(c.SELLER > 0) ? "BUYER" : c.SELLER > 0 && !(c.BUYER > 0) ? "SELLER" : null;
   // The form's one date line is the agent's only when the agent is a signer here.
   const read = pages ? lib.autoLayout(pages, { company, customerSide, agentSigns: !!lib.draftSigners(draft).agentRole }) : null;
-  const found = read?.layout || null;
+  const found = read?.layout ? lib.byPrintedNames(read.layout, read.below, draft?.defaults?.signees) : null;
   const placed = lib.placeOnDraft(draft, found, pages?.length ?? lib.countPages(bytes), side);
   if (placed.needSide) return { needSide: true, counts: lib.draftSigners(draft).counts };
   const { body, added, skipped } = placed;

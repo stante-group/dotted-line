@@ -211,6 +211,28 @@ flowchart TD
   class A,OFF1,ON,ONC,OFF2 out
 ```
 
+### Which signer gets which line
+
+Placed from labels, a side's lines are numbered in reading order, top to bottom and left
+to right, and line 1 goes to the side's first signer. When the form has the signers' names
+typed under their lines (Manitoba's "Signature of Buyer" with the buyer's name below it),
+the names decide instead (`byPrintedNames`): a line naming one of the side's signers is
+theirs, and that side's initials and dates follow the same signer. Before 0.4.1 the
+deal's order always won, and an agent who typed the buyers the other way round got each
+buyer's signature over the other's name (2026-12-10).
+
+```mermaid
+flowchart TD
+  A(["A side's placed signature lines,<br/>numbered in reading order"]) --> N{"Does the name under each named line<br/>match one of the side's signers,<br/>a different one on each?"}
+  N -- yes --> P["Those lines are theirs; lines naming<br/>nobody take the rest, in order.<br/>Initials and dates move with them"]
+  N -- "no (nobody named, the same<br/>person twice, two names on one line)" --> O["Line 1 is the side's first signer,<br/>line 2 the second (the deal's order)"]
+
+  classDef q fill:#eaf0ff,stroke:#1d4ed8,color:#1b2433
+  classDef out fill:#ffffff,stroke:#1b2433,color:#1b2433
+  class N q
+  class A,P,O out
+```
+
 ## 5. One signer per copy
 
 When the same form is ticked more than once (by WEBForms' library code, else its name) and

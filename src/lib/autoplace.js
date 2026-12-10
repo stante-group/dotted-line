@@ -641,6 +641,88 @@ export function pageBlocks(page, { lease = false, sides = { party: null }, offic
   return out;
 }
 
+// ---------------------------------------------------------------- names under the lines
+
+const CLIENT_ROLES = ["BUYER", "SELLER", "CLIENT"];
+
+/** The words printed just under a client's signature line and within its length: the name
+ *  WEBForms fills in under "Signature of Buyer" (MREA prints "Signature of Buyer" and the
+ *  buyer's name below it). Sets b.below on each such block; nothing found leaves it unset. */
+function readNamesUnder(page, blocks) {
+  const lines = toLines(page.items || []);
+  const typed = lines.flatMap((l) => [...l.text.matchAll(/[._]{12,}|(?:\. ){8,}\.?/g)]
+    .map((m) => ({ x1: xAt(l, m.index), x2: xAt(l, m.index + m[0].length), y: l.y })));
+  const rules = [...rulesOf(page.shapes), ...typed];
+  for (const b of blocks) {
+    if (!b.sig || !CLIENT_ROLES.includes(b.role)) continue;
+    // The line the block was put on (add: x = rule.x1 + 2, bottom = rule.y + 1).
+    const r = rules.find((q) => Math.abs(q.x1 + 2 - b.x) < 1.5 && Math.abs(q.y + 1 - b.y) < 1.5);
+    const x1 = r ? r.x1 : b.x, x2 = r ? r.x2 : b.x + (b.w ?? b.spec.w);
+    const words = lines
+      .filter((l) => l.y < b.y - 2 && l.y > b.y - 30)
+      .map((l) => [...l.text].filter((ch, i) => xAt(l, i) >= x1 - 6 && xAt(l, i) <= x2 + 6).join(""))
+      .join(" ").replace(/\s+/g, " ").trim();
+    if (words) b.below = words;
+  }
+}
+
+const nameTokens = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .split(/[^a-z0-9]+/).filter(Boolean);
+
+/** Placed blocks go to a side's signers in reading order: the first line is Buyer 1, the
+ *  deal's first buyer. When the agent typed the buyers in a different order on the form, the
+ *  second buyer got the line printed with the first buyer's name (an agent's Manitoba
+ *  form, 2026-12-10). So when the names printed under a side's lines each name one of its
+ *  signers, a different one on each, those lines go to them, and the side's initials and
+ *  dates move with them: the form's Buyer 1 is whoever its first line names.
+ *
+ *  Never guessed: a line naming nobody keeps a place in order among the signers not named
+ *  elsewhere, and two lines naming the same person, or one naming two, change nothing.
+ *  layout: autoLayout's; below: its {fieldIndex: text}; signees: [{signeeType,
+ *  signeeIndex, name}] (signeesFromDeal, or a draft's defaults.signees). → a layout. */
+export function byPrintedNames(layout, below, signees) {
+  if (!layout || !below || !signees?.length) return layout;
+  const sides = ["BUYER", "SELLER"].filter((s) => signees.some((p) => p.signeeType === s));
+  let fields = layout.fieldDefinitions;
+  let moved = false;
+  for (const role of CLIENT_ROLES) {
+    // A "Client" line is whichever side signs (forClients): only when one side does.
+    const side = role === "CLIENT" ? (sides.length === 1 ? sides[0] : null) : role;
+    if (!side) continue;
+    const people = signees.filter((p) => p.signeeType === side && nameTokens(p.name).length);
+    if (people.length < 2) continue;
+    const pairs = new Map(); // line's slot → signer's slot
+    let clash = false;
+    for (const f of fields) {
+      if (f.signeeType !== role || f.type !== SIG.type || !below[f.index]) continue;
+      const have = new Set(nameTokens(below[f.index]));
+      const who = people.filter((p) => nameTokens(p.name).every((t) => have.has(t)));
+      if (who.length !== 1) { if (who.length > 1) clash = true; continue; }
+      const to = who[0].signeeIndex;
+      if (pairs.has(f.signeeIndex) && pairs.get(f.signeeIndex) !== to) clash = true;
+      pairs.set(f.signeeIndex, to);
+    }
+    const targets = [...pairs.values()];
+    if (clash || !pairs.size || new Set(targets).size !== targets.length) continue;
+    if ([...pairs].every(([a, b]) => a === b)) continue;
+    // Lines naming nobody take the signers not named, in order.
+    const slots = [...new Set(fields.filter((f) => f.signeeType === role).map((f) => f.signeeIndex))].sort((a, b) => a - b);
+    const free = [...new Set([...slots, ...people.map((p) => p.signeeIndex)])].sort((a, b) => a - b).filter((k) => !targets.includes(k));
+    const map = new Map(pairs);
+    for (const k of slots) if (!map.has(k)) map.set(k, free.shift() ?? k);
+    fields = fields.map((f) => (f.signeeType === role ? { ...f, signeeIndex: map.get(f.signeeIndex) } : f));
+    moved = true;
+  }
+  if (!moved) return layout;
+  const most = {};
+  for (const f of fields) most[f.signeeType] = Math.max(most[f.signeeType] || 0, f.signeeIndex + 1);
+  return {
+    ...layout,
+    fieldDefinitions: fields,
+    signeeConfigs: Object.entries(most).map(([signeeType, maxNum]) => ({ signeeType, minNum: 0, maxNum })),
+  };
+}
+
 // ---------------------------------------------------------------- slots and the layout
 
 /** Number each role's signature lines and initials per page in reading order (top to
@@ -719,6 +801,8 @@ export function autoLayout(pages, { company = false, customerSide = null, agentS
   // Customer lines no side could be given to (pageBlocks): for the panel's note.
   const left = { customer: raw.reduce((n, b) => n + (b.left || 0), 0) };
   const perPage = raw.map(assignSlots);
+  pages.forEach((page, i) => readNamesUnder(page, perPage[i]));
+  const below = {}; // fieldIndex → the words printed under that signature line (byPrintedNames)
   // "SIGNER" (BCREA footer initials): whoever signs this form, when its signature lines all
   // belong to one side (or the client); otherwise nobody can say, and they come off.
   const signers = new Set(perPage.flat().filter((b) => b.sig && ["BUYER", "SELLER", "CLIENT"].includes(b.role)).map((b) => b.role));
@@ -744,11 +828,12 @@ export function autoLayout(pages, { company = false, customerSide = null, agentS
       // signed copy (Dan's test packet, 2026-10-29). Required, the signer can't finish
       // without it — as with the agents' imported templates.
       documentFieldValidations.push({ validationType: "REQUIRED", fieldIndex: index, relatedFieldIndexes: [] });
+      if (b.below) below[index] = b.below;
       most[b.role] = Math.max(most[b.role] || 0, b.index + 1);
       found[b.spec.type] = (found[b.spec.type] || 0) + 1;
     }
   });
-  if (!fieldDefinitions.length) return { layout: null, found, left };
+  if (!fieldDefinitions.length) return { layout: null, found, left, below };
   // Customer lines given to the draft's signers (customerSide): the form's one "SIGNED AND
   // DATED" line stays the agent's, as without them (Dan, 2026-11-09), rather than moving to
   // the customer and leaving the agent's signature undated.
@@ -774,6 +859,7 @@ export function autoLayout(pages, { company = false, customerSide = null, agentS
     },
     found,
     left,
+    below,
   };
 }
 
