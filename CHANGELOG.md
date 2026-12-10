@@ -3,7 +3,7 @@
 What changed in each version, in plain words. The newest is at the top. Chrome updates
 Dotted Line by itself a few hours after a version is published.
 
-## 0.4.1 — not released yet
+## 0.4.1 — 2026-12-10
 
 - **Each buyer's signature goes on the line with their name under it.** On a form placed
   from its printed labels, the first buyer line used to go to the deal's first buyer, even
