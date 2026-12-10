@@ -1443,7 +1443,7 @@ async function prepareCheck(tab, ids, kind) {
 // step: the step on screen lives only in its page, not in the address (checked in Real's own
 // code, 2026-12-07), and Dotted Line never presses Real's buttons. So say where they are.
 const REMOVED_BLOCKS = "If you just removed blocks, press Save as Draft, then Auto place again.";
-const REOPENS = "Real Signature reopens at its first step: press Skip (Next, if a transaction is chosen), then Next, to see them on Prepare, and check every block before you send.";
+const REOPENS = "Real Signature reopens at its first step: go to the Prepare step to see them, and check every block before you send.";
 
 function maybeClose(event, tab, extra = {}) {
   const state = { event, step: stepNow.step, screen: screenNow(), popup: POPUP, busy: drBusy || wfBusy,

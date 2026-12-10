@@ -91,7 +91,7 @@ export function shouldClose(s = {}) {
   if (s.screen !== "dr" && s.screen !== "rv") return false;
   // Not after Auto place: Real Signature reloads to show the blocks and reopens at its first
   // step (which step is on screen lives only in its page, never in the address), so the
-  // panel stays to say "press Skip, then Next", and closes when the agent reaches Prepare with
+  // panel stays to say "go to the Prepare step", and closes when the agent reaches Prepare with
   // every block there (Dan's test J1, 2026-12-07).
   if (s.event === "placed") return false;
   if (s.event !== "step") return false;
