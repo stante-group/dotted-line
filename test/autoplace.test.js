@@ -802,7 +802,7 @@ test("names under the buyers' lines decide whose each line is, not the deal's or
 
   // Printed Alex first, Jordan second: the deal has Jordan first.
   const read = autoLayout([form("Alex Sample", "Jordan Sample")]);
-  assert.deepEqual(Object.values(read.below).sort(), ["Signature of Buyer Alex Sample", "Signature of Buyer Jordan Sample"].sort());
+  assert.deepEqual(Object.values(read.below).sort(), ["Signature of Buyer\nAlex Sample", "Signature of Buyer\nJordan Sample"].sort());
   const got = byPrintedNames(read.layout, read.below, signees);
   const sig = got.fieldDefinitions.filter((f) => f.type === "SIGNATURE").map((f) => [f.fieldLocations[0].position[0], f.signeeIndex]);
   assert.deepEqual(sig, [[38, 1], [318, 0]]);
@@ -823,4 +823,53 @@ test("names under the buyers' lines decide whose each line is, not the deal's or
   // A signer list without the side, or with one buyer: nothing to sort out.
   assert.equal(byPrintedNames(read.layout, read.below, signees.slice(0, 1)), read.layout);
   assert.equal(byPrintedNames(read.layout, read.below, []), read.layout);
+});
+
+test("a name in the line's place that isn't a signer's: placed in order, and the panel says so", async () => {
+  const { strangerLines, strangerNote, looksLikeName } = await import("../src/lib/autoplace.js");
+  const p = page([
+    word("Signature of Buyer", 60, 300), word("Signature of Buyer", 340, 300),
+    word("Riley Example", 60, 290), word("Jordan Sample", 340, 290),
+  ], [rule(36, 280, 310), rule(316, 560, 310)]);
+  const read = autoLayout([p]);
+  const signees = [{ signeeType: "BUYER", signeeIndex: 0, name: "Jordan Sample" }, { signeeType: "BUYER", signeeIndex: 1, name: "Alex Sample" }];
+  assert.equal(strangerLines(read.layout, read.below, signees), 1);
+  assert.match(strangerNote(1), /isn't one of the signers/);
+  assert.equal(strangerNote(0), "");
+  // A company signs by its officer, whose name is printed there and never the company's.
+  assert.equal(strangerLines(read.layout, read.below, signees, { company: true }), 0);
+  // Labels and sentences aren't names; names in capitals or with initials are.
+  for (const t of ["Signature of Buyer", "Authorized Signing Officer", "BUYER'S NOTICE", "Signed and dated at", "Print Name of Witness", "Seller"]) assert.equal(looksLikeName(t), false, t);
+  for (const t of ["Riley Example", "JORDAN A. SAMPLE", "Example Holdings Ltd.", "Sample, Jordan"]) assert.equal(looksLikeName(t), true, t);
+});
+
+test("words typed in a PDF's fill-in text fields are read where they show, their borders aren't lines", async () => {
+  // A one-page form with a text field under the line, as a viewer saves it unflattened.
+  const content = "0 0 0 RG 72 120 m 300 120 l S\nBT /F1 10 Tf 72 110 Td (Signature of Buyer) Tj ET";
+  const ap = "0 0 0 RG 0 0 200 14 re S BT /F1 10 Tf 2 3 Td (Riley Example) Tj ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 8 0 R] >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name1) /V (Riley Example) /Rect [72 92 272 106] /AP << /N 7 0 R >> >>",
+    `<< /Type /XObject /Subtype /Form /BBox [0 0 200 14] /Resources << /Font << /F1 5 0 R >> >> /Length ${ap.length} >>\nstream\n${ap}\nendstream`,
+    // A hidden field draws nothing.
+    "<< /Type /Annot /Subtype /Widget /FT /Tx /F 2 /T (name2) /V (Hidden Person) /Rect [72 60 272 74] /AP << /N 7 0 R >> >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offs = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`;
+  const [pg] = await readPdfText(enc(out));
+  const typed = pg.items.filter((i) => i.str === "Riley Example");
+  assert.equal(typed.length, 1);
+  assert.equal(Math.round(typed[0].x), 74);
+  assert.equal(Math.round(typed[0].y), 95);
+  assert.ok(!pg.items.some((i) => /Hidden/.test(i.str)));
+  // The field's box is not a rule: still only the one line to sign on.
+  assert.equal(pg.shapes.filter((s) => !s.rect).length, 1);
+  assert.equal(pg.shapes.filter((s) => s.rect).length, 0);
+  const read = autoLayout([pg]);
+  assert.match(Object.values(read.below)[0], /Riley Example/);
 });

@@ -10,6 +10,11 @@ Dotted Line by itself a few hours after a version is published.
   when the form had the other buyer's name typed under it. Now the names under the lines
   decide, for sellers too, and initials and the date follow. When the names don't settle it
   (none typed, or the same name twice), the lines go in order, as before.
+- **A warning for a name that isn't signing.** When a line has a name under it that isn't
+  one of the signers, the line is still placed, in order, and the panel says to check
+  whose it is on Prepare. Not for a company, whose officer's name is under its Per: lines.
+- **Names typed in a PDF's fill-in fields count.** A PDF filled in a viewer and uploaded
+  without flattening keeps its names in fields; Auto place now reads them like printed text.
 
 ## 0.4.0 — 2026-12-07
 

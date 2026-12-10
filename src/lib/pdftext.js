@@ -656,6 +656,39 @@ function pageList(doc) {
   return pages;
 }
 
+/** What's typed in a page's fill-in text fields, as words where they show (each field's
+ *  own drawing, its /AP /N, placed on its /Rect). A PDF filled in a viewer and not
+ *  flattened keeps the names under its signing lines there, not in the page: an upload's
+ *  "Print Name of Authorized Signing Officer" read as blank, and the line over it went to
+ *  whoever came first (Dan's test, 2026-12-10). WEBForms' own PDFs are flattened and have
+ *  none. Text only: a field's border is not a line to sign on, so its shapes are dropped. */
+async function fieldText(doc, node, ctm, page) {
+  const annots = doc.get(node.get("Annots"));
+  if (!Array.isArray(annots)) return;
+  for (const ref of annots) {
+    const a = doc.get(ref);
+    if (!(a instanceof Map) || !isName(doc.get(a.get("Subtype")), "Widget")) continue;
+    if ((doc.get(a.get("F")) ?? 0) & 2) continue; // hidden
+    // A field's type can sit on its parent (a field with several widgets).
+    let ft = doc.get(a.get("FT"));
+    for (let up = doc.get(a.get("Parent")), n = 0; !ft && up instanceof Map && n < 5; up = doc.get(up.get("Parent")), n++) ft = doc.get(up.get("FT"));
+    if (!isName(ft, "Tx")) continue;
+    const rect = (doc.get(a.get("Rect")) || []).map((v) => doc.get(v));
+    const apRef = doc.get(a.get("AP"))?.get?.("N");
+    const xo = doc.get(apRef);
+    if (rect.length !== 4 || !(xo instanceof Map)) continue;
+    const bbox = (doc.get(xo.get("BBox")) || [0, 0, 0, 0]).map((v) => doc.get(v));
+    const m = doc.get(xo.get("Matrix"));
+    const mat = Array.isArray(m) && m.length === 6 ? m.map((v) => doc.get(v)) : [1, 0, 0, 1, 0, 0];
+    // Simplified "BBox onto Rect": the drawing's lower-left corner on the field's lower-left.
+    const at = [1, 0, 0, 1, Math.min(rect[0], rect[2]) - bbox[0] * mat[0], Math.min(rect[1], rect[3]) - bbox[1] * mat[3]];
+    const data = await doc.stream(apRef).catch(() => null);
+    const mine = { items: [], shapes: [], fontCache: page.fontCache };
+    await runContent(doc, data, doc.get(xo.get("Resources")), mul(mul(mat, at), ctm), mine, 1);
+    page.items.push(...mine.items);
+  }
+}
+
 /** → [{width, height, items: [{str, x, y, w, size}], shapes: [{x1, y1, x2, y2, rect?}]}] per
  *  page, in PDF points from the page's bottom-left (Real Signature's own origin). */
 export async function readPdfText(u8) {
@@ -673,6 +706,7 @@ export async function readPdfText(u8) {
       if (d) parts.push(d, Uint8Array.of(10));
     }
     await runContent(doc, concat(...parts), doc.get(p.res), [1, 0, 0, 1, -box[0], -box[1]], page);
+    await fieldText(doc, p.node, [1, 0, 0, 1, -box[0], -box[1]], page);
     delete page.fontCache;
     // Only what's on the page. The MREA Listing Contract is a two-page spread cut in two:
     // each page draws the whole spread and shows its half, so page 1 also carried page 2's

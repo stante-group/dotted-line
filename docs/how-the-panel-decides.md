@@ -219,18 +219,25 @@ typed under their lines (Manitoba's "Signature of Buyer" with the buyer's name b
 the names decide instead (`byPrintedNames`): a line naming one of the side's signers is
 theirs, and that side's initials and dates follow the same signer. Before 0.4.1 the
 deal's order always won, and an agent who typed the buyers the other way round got each
-buyer's signature over the other's name (2026-12-10).
+buyer's signature over the other's name (2026-12-10). A name in a PDF's fill-in field counts
+as printed (`fieldText` in pdftext.js): an uploaded PDF filled in a viewer keeps it there.
+
+A line whose printed name is nobody signing (`strangerLines`) is still placed, in order, and
+the panel says to check whose it is on Prepare (Dan, 2026-12-10). Not when the clients are a
+company: its officer's name is printed under its Per: lines and never matches the company's.
 
 ```mermaid
 flowchart TD
   A(["A side's placed signature lines,<br/>numbered in reading order"]) --> N{"Does the name under each named line<br/>match one of the side's signers,<br/>a different one on each?"}
   N -- yes --> P["Those lines are theirs; lines naming<br/>nobody take the rest, in order.<br/>Initials and dates move with them"]
   N -- "no (nobody named, the same<br/>person twice, two names on one line)" --> O["Line 1 is the side's first signer,<br/>line 2 the second (the deal's order)"]
+  O --> W{"Is a line's printed name<br/>someone not signing<br/>(and the clients not a company)?"}
+  W -- yes --> WN["Placed all the same; the panel says<br/>to check whose it is on Prepare"]
 
   classDef q fill:#eaf0ff,stroke:#1d4ed8,color:#1b2433
   classDef out fill:#ffffff,stroke:#1b2433,color:#1b2433
-  class N q
-  class A,P,O out
+  class N,W q
+  class A,P,O,WN out
 ```
 
 ## 5. One signer per copy

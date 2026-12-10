@@ -189,8 +189,12 @@ async function formBody(c, { draft, bytes, templateId, counts, agentChoice, deal
   // with No template; the agent places them in Real Signature.
   const auto = templateId === "auto";
   if (auto) {
-    const read = lib.autoLayout(await lib.readPdfText(bytes).catch(() => []), { company: lib.companyClients(deal, counts) });
+    const company = lib.companyClients(deal, counts);
+    const read = lib.autoLayout(await lib.readPdfText(bytes).catch(() => []), { company });
     left.customer = read.left?.customer || 0;
+    // A name under a line that isn't a signer's: placed in order, and the panel says to check.
+    const stranger = lib.strangerNote(lib.strangerLines(read.layout, read.below, signees, { company }));
+    if (stranger && notes) notes.push(`${String(name).replace(/\.pdf$/i, "")}: ${stranger}`);
     // The names printed under the lines say whose each is (byPrintedNames), before slots
     // the counts don't use come off.
     if (read.layout) layout = lib.dropUnusedSlots(lib.byPrintedNames(read.layout, read.below, signees), counts);
@@ -536,7 +540,7 @@ async function placeDraft({ id, side = null, dryRun = false }) {
   if (added && !dryRun) await rs.putDraft(id, body);
   // Client lines aren't left here: with both sides on the draft, the panel asks whose (needSide).
   return { added, skipped, outcome: lib.placeOutcome({ pages, error, blocks: found?.fieldDefinitions?.length || 0 }),
-    note: lib.leftNote(read?.left) };
+    note: [lib.leftNote(read?.left), lib.strangerNote(lib.strangerLines(read?.layout, read?.below, draft?.defaults?.signees, { company }))].filter(Boolean).join(" ") };
 }
 
 /** Open Real's own "Acting as" menu (bottom left), so the TC can pick another agent. Opens

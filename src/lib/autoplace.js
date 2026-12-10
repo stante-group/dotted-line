@@ -661,13 +661,57 @@ function readNamesUnder(page, blocks) {
     const words = lines
       .filter((l) => l.y < b.y - 2 && l.y > b.y - 30)
       .map((l) => [...l.text].filter((ch, i) => xAt(l, i) >= x1 - 6 && xAt(l, i) <= x2 + 6).join(""))
-      .join(" ").replace(/\s+/g, " ").trim();
-    if (words) b.below = words;
+      .map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+    if (words) b.below = words; // one line of print per line of text
   }
 }
 
 const nameTokens = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .split(/[^a-z0-9]+/).filter(Boolean);
+
+// Words that make a line under a signing line a label or a sentence, not somebody's name.
+const NOT_NAME = new Set(("signature signatures signed sign dated date at on of the and or to by for in is as " +
+  "buyer buyers seller sellers purchaser purchasers vendor vendors landlord landlords tenant tenants client clients " +
+  "customer customers consumer authorized authorised signing officer officers signatory print printed name names " +
+  "witness witnesses per corporate corporation entity notice initials brokerage representative licensee agent your " +
+  "my our his her their this that am pm mdt mst requested address service").split(" "));
+
+/** A line of print that reads as a person's or company's name: two to six words, letters
+ *  only (initials, hyphens and apostrophes too), none of them a label's or a sentence's. */
+export function looksLikeName(text) {
+  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 6) return false;
+  if (!words.every((w) => /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'’.,&-]*$/.test(w))) return false;
+  if (words.some((w) => NOT_NAME.has(w.toLowerCase().replace(/['’]s$|[^a-z\u00e0-\u024f]/g, "")))) return false;
+  return words.filter((w) => w.replace(/[^A-Za-z\u00C0-\u024F]/g, "").length >= 2).length >= 2;
+}
+
+/** Client signature lines with a name printed under them that isn't one of that side's
+ *  signers: placed all the same (in order), but the panel says to check them (Dan,
+ *  2026-12-10). Not for a company client: its officer's name is printed under its Per:
+ *  lines, and never matches the company's. → a count. */
+export function strangerLines(layout, below, signees, { company = false } = {}) {
+  if (!layout || !below || company) return 0;
+  const sides = ["BUYER", "SELLER"].filter((s) => (signees || []).some((p) => p.signeeType === s));
+  let n = 0;
+  for (const f of layout.fieldDefinitions) {
+    if (f.type !== SIG.type || !CLIENT_ROLES.includes(f.signeeType) || !below[f.index]) continue;
+    const side = f.signeeType === "CLIENT" ? (sides.length === 1 ? sides[0] : null) : f.signeeType;
+    const people = (signees || []).filter((p) => p.signeeType === side && nameTokens(p.name).length);
+    const have = new Set(nameTokens(below[f.index]));
+    const named = people.some((p) => nameTokens(p.name).every((t) => have.has(t)));
+    if (!named && below[f.index].split("\n").some(looksLikeName)) n++;
+  }
+  return n;
+}
+
+/** The panel's sentence for strangerLines, or "". */
+export function strangerNote(n) {
+  if (!n) return "";
+  return n === 1
+    ? "1 signature line has a name under it that isn't one of the signers. Check whose it is on Prepare."
+    : `${n} signature lines have names under them that aren't among the signers. Check whose they are on Prepare.`;
+}
 
 /** Placed blocks go to a side's signers in reading order: the first line is Buyer 1, the
  *  deal's first buyer. When the agent typed the buyers in a different order on the form, the
